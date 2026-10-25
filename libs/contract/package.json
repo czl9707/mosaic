@@ -1,0 +1,30 @@
+{
+  "name": "blocks",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Blocks studio: Tool Contract, Control helpers, and the validate core",
+  "type": "module",
+  "exports": {
+    "./tool": "./dist/tool.js",
+    "./tool-registry": "./dist/tool-registry.js",
+    "./validate": "./dist/validate.js",
+    "./tool-loading": "./dist/tool-loading.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}

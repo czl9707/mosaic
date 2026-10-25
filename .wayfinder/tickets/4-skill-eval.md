@@ -2,7 +2,7 @@
 id: 4-skill-eval
 title: Write the agent-agnostic Skill and eval Brief→Tool reliability
 labels: [wayfinder:task]
-blocked-by: [3-viewer]
+blocked-by: [6-viewer-impl]
 assignee: null
 status: open
 ---

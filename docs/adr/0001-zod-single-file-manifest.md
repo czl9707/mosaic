@@ -2,7 +2,7 @@
 
 A Tool's Manifest could be pure data (`manifest.json`, validated by a zod meta-schema, no code execution) or a runtime value inside the Tool module. We chose a single `tool.ts` with `export const controls = z.object({...})`: the Tool's `Values` type is inferred from the same schema (`z.infer`), so Manifest↔code drift is impossible by construction — a renamed Control is a compile error in the Tool itself. A separate JSON manifest would make Validate pure-data, but would force every Tool to hand-write a values interface, reintroducing exactly the drift class Validate exists to catch.
 
-The cost, accepted deliberately: `validate` must import `tool.ts` to read the schema — it **imports the module, never calls `render`**. That is the same exposure the Viewer already takes, and importing does not weaken the broken-Tool rule: an import failure is itself a Validate finding (R1), reported, never a crash downstream.
+The cost, accepted deliberately: `validate` must import `tool.ts` to read the schema — it **imports the module, never calls `render`**. That is the same exposure the Studio already takes, and importing does not weaken the broken-Tool rule: an import failure is itself a Validate finding (R1), reported, never a crash downstream.
 
 Considered and rejected:
 

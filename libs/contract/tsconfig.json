@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "outDir": "dist",
+    "baseUrl": ".",
+    "paths": {
+      "blocks/tool": ["./src/tool.ts"],
+      "blocks/tool-registry": ["./src/tool-registry.ts"],
+      "blocks/validate": ["./src/validate.ts"],
+      "blocks/tool-loading": ["./src/tool-loading.ts"]
+    }
+  },
+  "include": ["src", "test"],
+  "exclude": ["test/fixtures", "dist"]
+}

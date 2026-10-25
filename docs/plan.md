@@ -10,7 +10,7 @@ High-level structure only. An open, local-first studio where a coding agent buil
 ## Product shape
 
 - Tools live as plain files (code + manifest + presets) inside the user's project.
-- A coding agent creates and edits tools; a viewer webapp renders them live with a generated control panel.
+- A coding agent creates and edits tools; a studio webapp renders them live with a generated control panel.
 - A small CLI on the npm package carries operations the agent can't do with file edits alone (validate first; more later).
 - Local only until most of the plan is done. Hosted version and gallery come last.
 
@@ -19,9 +19,9 @@ High-level structure only. An open, local-first studio where a coding agent buil
 ### Stage 1 — Minimal usable studio (publishable)
 
 - Tool contract + manifest.
-- Viewer webapp: canvas, generated control panel, hot reload.
+- Studio webapp: canvas, generated control panel, hot reload.
 - Skill that lets an agent turn a brief into a tool + manifest.
-- CLI `validate` (manifest ↔ code consistency; broken tool = error panel, not dead viewer).
+- CLI `validate` (manifest ↔ code consistency; broken tool = error surface, not dead studio).
 - 3–5 sample tools, built through the system itself (dogfooding).
 - Local repo; publish happens at the end of this stage.
 

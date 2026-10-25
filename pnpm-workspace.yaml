@@ -1,0 +1,12 @@
+packages:
+  - libs/contract
+  - libs/ui
+  - apps/cli
+allowBuilds:
+  esbuild: true
+# jest-dom does not declare its vitest peer, so its `expect.extend` resolves
+# through the hoisted store and can hit another workspace package's vitest.
+packageExtensions:
+  "@testing-library/jest-dom":
+    peerDependencies:
+      vitest: "*"

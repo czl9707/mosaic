@@ -13,3 +13,7 @@ Five canonical triage roles, label string = role name. See `docs/agents/triage-l
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+### Vendored UI code
+
+`libs/ui/src/components/ui/` holds registry-copied components (shadcn primitives, kibo-ui blocks). Never edit anything in that folder unless the user asked.
