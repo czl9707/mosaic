@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Maximize, Minimize, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronDown, Maximize, Minimize, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
 import { ToolCanvas } from "../control-panel/tool-canvas";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { LoadedTool, ControlValues } from "blocks/tool-loading";
+import type { LoadedTool, ControlValues } from "mosaic/tool-loading";
 
 const ASPECTS = [
   { label: "16:9", w: 16, h: 9 },
@@ -78,6 +78,13 @@ export function CanvasPane({ tool, values, renderError, onRenderError }: {
   const [aspect, setAspect] = useState<(typeof ASPECTS)[number]>(ASPECTS[0]);
   const [zoom, setZoom] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
+  // Pause chrome for motion Tools (docs/contract.md §2); ToolCanvas owns the
+  // clock this flag drives.
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    setPaused(false);
+  }, [tool]);
 
   useEffect(() => {
     const sync = () => setFullscreen(document.fullscreenElement === paneRef.current);
@@ -110,6 +117,19 @@ export function CanvasPane({ tool, values, renderError, onRenderError }: {
       {tool !== undefined && tool.render !== undefined && (
         <>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-background/80 via-background/40 to-transparent backdrop-blur-[2px]" />
+          {tool.kind === "motion" && (
+            <div className="pointer-events-auto absolute left-3 top-3 z-10 flex items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                title={paused ? "Resume" : "Pause"}
+                onClick={() => setPaused((p) => !p)}
+              >
+                {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+              </Button>
+            </div>
+          )}
           <div className="pointer-events-auto absolute right-3 top-3 z-10 flex items-center gap-0.5">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -160,6 +180,7 @@ export function CanvasPane({ tool, values, renderError, onRenderError }: {
                 <ToolCanvas
                   tool={tool}
                   values={values}
+                  paused={paused}
                   onError={(error) => onRenderError(tool.name, error.message)}
                   className="size-full"
                 />

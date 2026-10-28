@@ -1,17 +1,19 @@
 /**
  * The authoring helpers a Tool's `tool.ts` imports (docs/contract.md §4):
  * one helper per Control kind, each stamping its metadata onto a zod schema.
- * The stamp is what blocks/validate (R2) and blocks/tool-loading's panel
+ * The stamp is what mosaic/validate (R2) and mosaic/tool-loading's panel
  * read the Manifest through.
  */
 
 import { z } from "zod";
+import seedrandom from "seedrandom";
 import type {
   CommonOptions,
   ControlMeta,
   ControlType,
   Fill,
   ImageCommonOptions,
+  MultiImageCommonOptions,
 } from "./tool.js";
 
 /** Everything a Tool's tool.ts imports. */
@@ -21,7 +23,7 @@ export { z };
 // two module instances (src via tsx, dist via Node resolution — docs/studio.md
 // §3 unpackaged aliasing). Symbol.for makes the metadata key shared, so R2
 // sees helper-built Controls across instance boundaries.
-export const CONTROL_META = Symbol.for("blocks.control");
+export const CONTROL_META = Symbol.for("mosaic.control");
 
 /** Slice-one curated font list; the Studio's picker offers exactly these. */
 export const CURATED_FONTS = [
@@ -191,18 +193,49 @@ export function image(_typeOptions: undefined, common: ImageCommonOptions) {
   return withMeta(schema, "image", {}, stampedCommon("image", common));
 }
 
+export function multiImage(
+  typeOptions: { max?: number } | undefined,
+  common: MultiImageCommonOptions,
+) {
+  const { max } = typeOptions ?? {};
+  if (max !== undefined && !(Number.isInteger(max) && max > 0)) {
+    throw new Error(`multiImage: max must be a positive integer, got ${max}`);
+  }
+  const c = commonOf("multiImage", common);
+  const schema = z
+    .array(z.string().regex(DATA_URL, { message: "must be an image data URL" }))
+    .max(max ?? Infinity, { message: `at most ${max} images` })
+    .default(c.default);
+  return withMeta(schema, "multiImage", max === undefined ? {} : { max }, c);
+}
+
 export function font(_typeOptions: undefined, common: CommonOptions<(typeof CURATED_FONTS)[number]>) {
   const c = commonOf("font", common);
   const schema = z.enum(CURATED_FONTS).default(c.default);
   return withMeta(schema, "font", {}, c);
 }
 
+// Shape shared by `seed` and `action` (docs/contract.md §4): the stored value
+// is a non-negative integer, and `default` is required like every helper's.
+function nonNegativeInt(defaultValue: number, noun: string) {
+  return z
+    .number()
+    .int({ message: `${noun} must be an integer` })
+    .min(0, { message: `${noun} must be non-negative` })
+    .default(defaultValue);
+}
+
 export function seed(_typeOptions: undefined, common: CommonOptions<number>) {
   const c = commonOf("seed", common);
-  const schema = z
-    .number()
-    .int({ message: "seed must be an integer" })
-    .min(0, { message: "seed must be non-negative" })
-    .default(c.default);
+  // Stored value: the integer (what Presets save). Parsed value: the random
+  // stream the Tool sees at this slot (docs/contract.md §4, §5).
+  const schema = nonNegativeInt(c.default, "seed").transform((n) => seedrandom(String(n)));
   return withMeta(schema, "seed", {}, c);
+}
+
+// The panel button only increments; that a fresh Control starts at exactly 0
+// is R4's business (docs/contract.md §4, §6), not the helper's.
+export function action(_typeOptions: undefined, common: CommonOptions<number>) {
+  const c = commonOf("action", common);
+  return withMeta(nonNegativeInt(c.default, "action count"), "action", {}, c);
 }

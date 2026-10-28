@@ -1,6 +1,6 @@
-import type { ToolSource } from "blocks/tool";
-import { loadTool } from "blocks/tool-loading";
-import type { ToolGroup } from "virtual:blocks-tools";
+import type { ToolSource } from "mosaic/tool";
+import { loadTool } from "mosaic/tool-loading";
+import type { ToolGroup } from "virtual:mosaic-tools";
 import type { StudioTool } from "../studio";
 import { DISCOVERY_MODULE, toToolList, toolNameFromPath } from "./tool-discovery.ts";
 import { toolSourceFromUrl } from "./tool-source-url.ts";
@@ -39,8 +39,11 @@ export function createToolLoader(
     } catch (err) {
       return {
         name: entry.name,
+        displayName: entry.name,
         path,
         findings: [{ rule: "R1", message: `tool.ts failed to load: ${String(err)}` }],
+        // Same default as loadTool's own R1 path (docs/contract.md §2).
+        kind: "motion",
         controls: {},
       };
     }

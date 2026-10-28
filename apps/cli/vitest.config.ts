@@ -8,10 +8,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("../../libs/ui/src", import.meta.url)),
-      "blocks/tool": fileURLToPath(new URL("../../libs/contract/src/tool.ts", import.meta.url)),
-      "blocks/tool-registry": fileURLToPath(new URL("../../libs/contract/src/tool-registry.ts", import.meta.url)),
-      "blocks/validate": fileURLToPath(new URL("../../libs/contract/src/validate.ts", import.meta.url)),
-      "blocks/tool-loading": fileURLToPath(new URL("../../libs/contract/src/tool-loading.ts", import.meta.url)),
+      "mosaic/tool": fileURLToPath(new URL("../../libs/contract/src/tool.ts", import.meta.url)),
+      "mosaic/tool-registry": fileURLToPath(new URL("../../libs/contract/src/tool-registry.ts", import.meta.url)),
+      "mosaic/validate": fileURLToPath(new URL("../../libs/contract/src/validate.ts", import.meta.url)),
+      "mosaic/tool-loading": fileURLToPath(new URL("../../libs/contract/src/tool-loading.ts", import.meta.url)),
     },
   },
   test: {

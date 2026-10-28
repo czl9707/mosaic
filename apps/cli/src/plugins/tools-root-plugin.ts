@@ -1,7 +1,7 @@
 /**
- * The `blocks:tools-root` plugin (docs/studio.md §3): serves the virtual
+ * The `mosaic:tools-root` plugin (docs/studio.md §3): serves the virtual
  * discovery modules at the registered Tools roots. Shared by the dev-server
- * launcher and vite.config.ts so dev and build resolve `virtual:blocks-tools`
+ * launcher and vite.config.ts so dev and build resolve `virtual:mosaic-tools`
  * identically.
  */
 
@@ -9,7 +9,7 @@ import { basename, dirname, join } from "node:path";
 import type { ViteDevServer } from "vite";
 import { DISCOVERY_MODULE } from "../helper/tool-discovery.ts";
 
-export const VIRTUAL_TOOLS = "virtual:blocks-tools";
+export const VIRTUAL_TOOLS = "virtual:mosaic-tools";
 
 function isUnder(file: string, root: string): boolean {
   return file.startsWith(root.endsWith("/") ? root : `${root}/`);
@@ -21,7 +21,7 @@ function isToolEntry(file: string, toolsRoot: string): boolean {
 
 export function toolsRootPlugin(toolsRoots: readonly string[]) {
   if (toolsRoots.length === 0) {
-    throw new Error("blocks studio: no Tools root to serve");
+    throw new Error("mosaic studio: no Tools root to serve");
   }
   // The opened root is first; it is the only one watched (docs/studio.md §1).
   const primaryRoot = toolsRoots[0];
@@ -46,7 +46,7 @@ export function toolsRootPlugin(toolsRoots: readonly string[]) {
   ].join("\n");
 
   return {
-    name: "blocks:tools-root",
+    name: "mosaic:tools-root",
     resolveId(id: string) {
       if (id === VIRTUAL_TOOLS) return primaryDiscoveryId;
       if (discoveryIds.has(id)) return id;
@@ -64,7 +64,7 @@ export function toolsRootPlugin(toolsRoots: readonly string[]) {
       const rediscover = () => {
         const mod = dev.moduleGraph.getModuleById(primaryDiscoveryId);
         if (mod) void dev.moduleGraph.invalidateModule(mod);
-        dev.ws.send("blocks:tools-changed", { root: primaryRoot });
+        dev.ws.send("mosaic:tools-changed", { root: primaryRoot });
       };
       dev.watcher.on("add", (file) => {
         if (isToolEntry(file, primaryRoot)) rediscover();
@@ -78,7 +78,7 @@ export function toolsRootPlugin(toolsRoots: readonly string[]) {
       // The app owns reload semantics (?t= re-import → re-validate →
       // re-render, keeping Control values alive); returning [] suppresses
       // Vite's default full page reload for everything under the root.
-      ctx.server.ws.send("blocks:tool-changed", { file: ctx.file });
+      ctx.server.ws.send("mosaic:tool-changed", { file: ctx.file });
       return [];
     },
   };

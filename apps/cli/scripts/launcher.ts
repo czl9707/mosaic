@@ -13,18 +13,18 @@ const appRoot = fileURLToPath(new URL("..", import.meta.url));
 // vite.config.ts is evaluated inside createServer; this is the only channel
 // that gets the CLI's roots to the plugin and the fs allow-list. The opened
 // root comes first; the rest feed the sidebar.
-export const TOOLS_ROOTS_ENV = "BLOCKS_STUDIO_ROOTS";
+export const TOOLS_ROOTS_ENV = "MOSAIC_STUDIO_ROOTS";
 
 export async function startDevServer(toolsRoots: readonly string[]): Promise<StartedStudio> {
   if (toolsRoots.length === 0) {
-    throw new Error("blocks studio: no Tools root to serve");
+    throw new Error("mosaic studio: no Tools root to serve");
   }
   process.env[TOOLS_ROOTS_ENV] = JSON.stringify(toolsRoots);
   const server = await createServer({ root: appRoot });
   await server.listen();
   const url = server.resolvedUrls?.local[0];
   if (url === undefined) {
-    throw new Error("blocks studio: the dev server reported no local URL");
+    throw new Error("mosaic studio: the dev server reported no local URL");
   }
   return {
     url,
@@ -39,7 +39,7 @@ function closeConnections(httpServer: ViteDevServer["httpServer"]): void {
   if (httpServer === null) return;
   if (!("closeAllConnections" in httpServer)) {
     // The launcher never enables Vite's http2 mode; reaching this is a bug.
-    throw new Error("blocks studio: the dev server is not an HTTP/1.1 server");
+    throw new Error("mosaic studio: the dev server is not an HTTP/1.1 server");
   }
   httpServer.closeAllConnections();
 }

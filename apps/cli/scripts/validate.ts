@@ -1,7 +1,7 @@
 /** The `validate` command: check a Tool directory against the Contract. */
 
-import type { ToolModule } from "blocks/tool";
-import { validateTool, type ValidationFinding } from "blocks/validate";
+import type { ToolModule } from "mosaic/tool";
+import { validateTool, type ValidationFinding } from "mosaic/validate";
 import { toolSourceFromFile } from "../src/helper/tool-source-file.ts";
 
 function printHuman(findings: ValidationFinding[]): void {
@@ -35,7 +35,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const positional = argv.filter((a) => a !== "--json");
 
   if (positional.length !== 1 || !positional[0]) {
-    console.error("usage: blocks validate <tool-dir> [--json]");
+    console.error("usage: mosaic validate <tool-dir> [--json]");
     return 2;
   }
 

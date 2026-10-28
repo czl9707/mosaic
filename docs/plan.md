@@ -1,4 +1,4 @@
-# Blocks — Plan
+# Mosaic — Plan
 
 High-level structure only. An open, local-first studio where a coding agent builds parametric visual tools from plain-language briefs. Tools are plain project files; no lock-in.
 
@@ -43,7 +43,6 @@ High-level structure only. An open, local-first studio where a coding agent buil
 
 ## Deferred decisions
 
-- Final name — decide before publish.
 - License — decide before publish.
 - Screenshot/export mechanics — at their stages.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { ToolSource } from "blocks/tool";
-import { slider } from "blocks/tool-registry";
+import type { ToolSource } from "mosaic/tool";
+import { slider } from "mosaic/tool-registry";
 import { loadTool } from "../src/tool-loading.js";
 
 // In-memory sources: the loader's behavior is independent of where the
@@ -62,5 +62,46 @@ describe("loadTool", () => {
     expect(tool.findings.every((f) => f.rule === "R2")).toBe(true);
     expect(tool.findings.length).toBeGreaterThanOrEqual(2);
     expect(tool.controls).toEqual({});
+  });
+
+  it("kind reads \"static\" when exported and defaults to \"motion\" otherwise", async () => {
+    const withKind = await loadTool(
+      "still",
+      source({ controls: manifest(), kind: "static", default: () => {} }),
+    );
+    expect(withKind.kind).toBe("static");
+
+    const withoutKind = await loadTool("moving", source({ controls: manifest(), default: () => {} }));
+    expect(withoutKind.kind).toBe("motion");
+
+    const wrongValue = await loadTool(
+      "wrong",
+      source({ controls: manifest(), kind: "STILL", default: () => {} }),
+    );
+    expect(wrongValue.kind).toBe("motion");
+
+    const wrongType = await loadTool(
+      "wrong-type",
+      source({ controls: manifest(), kind: 7, default: () => {} }),
+    );
+    expect(wrongType.kind).toBe("motion");
+  });
+
+  it("displayName comes from the name export when usable, else the directory name", async () => {
+    const named = await loadTool(
+      "orbit-rings",
+      source({ controls: manifest(), name: "Orbit Rings", default: () => {} }),
+    );
+    expect(named.name).toBe("orbit-rings");
+    expect(named.displayName).toBe("Orbit Rings");
+
+    const blank = await loadTool("blank", source({ controls: manifest(), name: "   ", default: () => {} }));
+    expect(blank.displayName).toBe("blank");
+
+    const wrongType = await loadTool("wrong-type", source({ controls: manifest(), name: 7, default: () => {} }));
+    expect(wrongType.displayName).toBe("wrong-type");
+
+    const absent = await loadTool("absent", source({ controls: manifest(), default: () => {} }));
+    expect(absent.displayName).toBe("absent");
   });
 });

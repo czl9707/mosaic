@@ -1,13 +1,13 @@
 ---
-title: Blocks — first usable studio slice
+title: Mosaic — first usable studio slice
 labels: [wayfinder:map]
 ---
 
-# Blocks — first usable studio slice
+# Mosaic — first usable studio slice
 
 ## Destination
 
-A working first slice of the Blocks studio: the Tool Contract specified and enforced by a `validate` CLI, a Studio webapp rendering any valid Tool live with a generated Control panel, an agent-agnostic Skill that turns a Brief into a Tool plus Manifest, and at least one Tool dogfooded end-to-end through the system. A smaller split of plan.md's Stage 1; may be split further.
+A working first slice of the Mosaic studio: the Tool Contract specified and enforced by a `validate` CLI, a Studio webapp rendering any valid Tool live with a generated Control panel, an agent-agnostic Skill that turns a Brief into a Tool plus Manifest, and at least one Tool dogfooded end-to-end through the system. A smaller split of plan.md's Stage 1; may be split further.
 
 ## Notes
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { slider, color } from "blocks/tool-registry";
+import { slider, color } from "mosaic/tool-registry";
 
 export const controls = z.object({
   speed: slider({ min: 0, max: 5, step: 1 }, { default: 9, label: "Speed", section: "Motion" }),

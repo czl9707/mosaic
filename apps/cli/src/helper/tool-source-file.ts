@@ -8,7 +8,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ToolSource } from "blocks/tool";
+import type { ToolSource } from "mosaic/tool";
 
 export async function toolSourceFromFile(toolPath: string): Promise<ToolSource> {
   const source = await readFile(toolPath, "utf8");

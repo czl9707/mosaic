@@ -2,15 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CanvasPane } from "./components/layout/canvas-pane";
 import { ControlSidebar } from "./components/layout/control-sidebar";
-import { ToolSidebar } from "./components/layout/left-sidebar";
-import { StudioHeader } from "./components/layout/header";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/sonner";
-import { ThemeProvider } from "@/components/theme-provider";
-import type { RuleId } from "blocks/validate";
-import type { ControlValues, LoadedTool } from "blocks/tool-loading";
+import type { RuleId } from "mosaic/validate";
+import type { ControlValues, LoadedTool } from "mosaic/tool-loading";
 
-export type { ControlValues, LoadedTool } from "blocks/tool-loading";
+export type { ControlValues, LoadedTool } from "mosaic/tool-loading";
 
 /** A LoadedTool as the Studio shows it: with the folder path for the sidebar. */
 export type StudioTool = LoadedTool & { path: string };
@@ -24,12 +19,7 @@ function initialValues(controls: LoadedTool["controls"]): ControlValues {
   return Object.fromEntries(Object.entries(controls).map(([id, meta]) => [id, meta.default]));
 }
 
-export function Studio({ tools, toolsRoot }: { tools: StudioTool[]; toolsRoot: string }) {
-  // Tools arrive after mount — discovery is async — so resolution falls
-  // back to the first.
-  const [toolName, setToolName] = useState<string | undefined>(() => {
-    return new URLSearchParams(window.location.search).get("tool") ?? undefined;
-  });
+export function Studio({ tools, tool }: { tools: StudioTool[]; tool: LoadedTool | undefined }) {
   const [valuesByName, setValuesByName] = useState<Record<string, ControlValues>>(() =>
     Object.fromEntries(tools.map((t) => [t.name, initialValues(t.controls)])),
   );
@@ -47,13 +37,6 @@ export function Studio({ tools, toolsRoot }: { tools: StudioTool[]; toolsRoot: s
       return next;
     });
   }, [tools]);
-
-  const onSelect = useCallback((name: string) => {
-    setToolName(name);
-    const url = new URL(window.location.href);
-    url.searchParams.set("tool", name);
-    window.history.replaceState(null, "", url);
-  }, []);
 
   // Identical values bail out: the color picker's effect re-emits its value
   // after every parent render, so a fresh object here would loop forever.
@@ -75,8 +58,8 @@ export function Studio({ tools, toolsRoot }: { tools: StudioTool[]; toolsRoot: s
     setRenderErrors((prev) => ({ ...prev, [name]: message }));
   }, []);
 
-  const tool = tools.find((t) => t.name === toolName) ?? tools[0];
-
+  // Tools arrive after mount — discovery is async — so resolution falls
+  // back to the first.
   // Stable per selected Tool — the color picker effect keys on this identity.
   const onControlChange = useCallback(
     (id: string, value: unknown) => {
@@ -120,29 +103,22 @@ export function Studio({ tools, toolsRoot }: { tools: StudioTool[]; toolsRoot: s
 
   const values = tool ? valuesByName[tool.name] : undefined;
 
+  // Header and Tools sidebar come from the shell above the router; the page
+  // contributes the working panes only.
   return (
-    <ThemeProvider defaultTheme="system">
-      <TooltipProvider delayDuration={200}>
-        <div className="flex h-screen flex-col">
-          <StudioHeader tool={tool} />
-          <div className="flex min-h-0 flex-1">
-            <ToolSidebar tools={tools} currentRoot={toolsRoot} selectedName={tool?.name} onSelect={onSelect} />
-            <CanvasPane
-              tool={tool}
-              values={values}
-              renderError={tool ? renderErrors[tool.name] : undefined}
-              onRenderError={onRenderError}
-            />
-            <ControlSidebar
-              tool={tool}
-              values={values}
-              onValueChange={onControlChange}
-              onReset={onResetControls}
-            />
-          </div>
-        </div>
-        <Toaster position="bottom-center" />
-      </TooltipProvider>
-    </ThemeProvider>
+    <>
+      <CanvasPane
+        tool={tool}
+        values={values}
+        renderError={tool ? renderErrors[tool.name] : undefined}
+        onRenderError={onRenderError}
+      />
+      <ControlSidebar
+        tool={tool}
+        values={values}
+        onValueChange={onControlChange}
+        onReset={onResetControls}
+      />
+    </>
   );
 }

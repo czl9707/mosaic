@@ -74,9 +74,18 @@ export const ColorPicker = ({
   const [alpha, setAlpha] = useState(initColor.alpha() * 100);
   const [mode, setMode] = useState("hex");
 
+  // The HSL→RGB→HSL roundtrip is not idempotent at 8-bit precision: re-ingesting
+  // the value we just emitted shifts a channel by 1, which re-emits, and the
+  // picker oscillates between two colors. So an incoming value that matches the
+  // last emission is our own echo — skip it.
+  const lastEmitted = useRef<string | undefined>(undefined);
+
   useEffect(() => {
     if (value) {
       const color = Color(value);
+      if (lastEmitted.current && color.hexa() === lastEmitted.current) {
+        return;
+      }
       const { h, s, l } = color.hsl().object();
 
       setHue(h);
@@ -91,6 +100,7 @@ export const ColorPicker = ({
       const color = Color.hsl(hue, saturation, lightness).alpha(alpha / 100);
       const rgba = color.rgb().array();
 
+      lastEmitted.current = color.hexa();
       onChange([rgba[0], rgba[1], rgba[2], alpha / 100]);
     }
   }, [hue, saturation, lightness, alpha, onChange]);

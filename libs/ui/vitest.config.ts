@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      "blocks/tool": fileURLToPath(new URL("../contract/src/tool.ts", import.meta.url)),
+      "mosaic/tool": fileURLToPath(new URL("../contract/src/tool.ts", import.meta.url)),
     },
   },
   test: {

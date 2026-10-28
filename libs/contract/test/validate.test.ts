@@ -2,8 +2,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { slider } from "blocks/tool-registry";
-import type { ToolModule } from "blocks/tool";
+import { action, multiImage, slider } from "mosaic/tool-registry";
+import type { ToolModule } from "mosaic/tool";
 import { toolSourceFromFile } from "./helpers/node-tool-source.js";
 import { validateTool, type ValidationFinding } from "../src/validate.js";
 
@@ -27,7 +27,7 @@ describe("validateTool", () => {
     const errors = await validateFixture("broken-r2-bare");
     const r2 = errors.find((e) => e.rule === "R2");
     expect(r2?.control).toBe("n");
-    expect(r2?.message).toMatch(/Blocks control helper/);
+    expect(r2?.message).toMatch(/Mosaic control helper/);
   });
 
   it("accepts a Manifest built by a second zod instance — the shape duck check, not instanceof", async () => {
@@ -65,6 +65,34 @@ describe("validateTool", () => {
     expect(errors[0]?.control).toBe("speed");
     expect(errors[0]?.message).toMatch(/default 9/);
     expect(errors[1]?.control).toBe("ink");
+  });
+
+  it("accepts action and multiImage controls as helper-declared Manifest entries", () => {
+    const controls = z.object({
+      press: action(undefined, { default: 0, label: "Press", section: "Input" }),
+      gallery: multiImage({ max: 2 }, { default: [], label: "Gallery", section: "Image" }),
+    });
+    const errors = validateTool(
+      'export default function render(a) { void a.values.press; void a.values["press"]; void a.values.gallery; void a.values["gallery"]; }',
+      { controls, default: () => {} },
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it("reports an action default other than 0 as R4 — a press count starts at zero", async () => {
+    const errors = await validateFixture("broken-r4-action");
+    expect(rules(errors)).toEqual(["R4"]);
+    expect(errors[0]?.control).toBe("press");
+    expect(errors[0]?.message).toMatch(/default 5/);
+  });
+
+  it("reports a multiImage default beyond max or with non-data-URL entries as R4", async () => {
+    const errors = await validateFixture("broken-r4-multiimage");
+    expect(rules(errors)).toEqual(["R4", "R4"]);
+    expect(errors[0]?.control).toBe("gallery");
+    expect(errors[0]?.message).toMatch(/at most 1 images/);
+    expect(errors[1]?.control).toBe("logo");
+    expect(errors[1]?.message).toMatch(/data URL/);
   });
 
   it("reports a declared-but-unreferenced control as R5", async () => {

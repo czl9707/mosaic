@@ -1,6 +1,12 @@
-import { useCallback, useRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Color from "color";
-import { Dices } from "lucide-react";
+import { ArrowDown, ArrowUp, Dices, X } from "lucide-react";
 import {
   ColorPicker,
   ColorPickerHue,
@@ -29,10 +35,10 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { CURATED_FONTS } from "blocks/tool-registry";
-import type { ControlMeta, Fill } from "blocks/tool";
-import { controlSections, type ResolvedControl } from "blocks/tool-loading";
-import type { ControlValues } from "blocks/tool-loading";
+import { CURATED_FONTS } from "mosaic/tool-registry";
+import type { ControlMeta, Fill } from "mosaic/tool";
+import { controlSections, type ResolvedControl } from "mosaic/tool-loading";
+import type { ControlValues } from "mosaic/tool-loading";
 
 // Segmented choices render as Tabs: the list reads as one outline button, the
 // active tab inverts.
@@ -111,11 +117,15 @@ function ColorSwatch({
 const EMPTY_IMAGE =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
+// One file-picker shape for every image slot: a trigger button over a hidden
+// file input that hands the picked data URL to `onPick`.
 function ImagePicker({
-  hasImage,
+  label,
+  disabled,
   onPick,
 }: {
-  hasImage: boolean;
+  label: string;
+  disabled?: boolean;
   onPick: (dataUrl: string) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -125,9 +135,11 @@ function ImagePicker({
         variant="outline"
         size="sm"
         className="h-8"
+        disabled={disabled}
+        title={label}
         onClick={() => fileRef.current?.click()}
       >
-        {hasImage ? "Replace image" : "Upload image"}
+        {label}
       </Button>
       <input
         ref={fileRef}
@@ -225,34 +237,67 @@ function TextControl({ control, values, onChange }: ControlProps<"text">) {
   );
 }
 
-function SelectControl({ control, values, onChange }: ControlProps<"select">) {
-  const { id, label, options, widget } = control;
+function SelectOptions({
+  control,
+  values,
+  onChange,
+}: ControlProps<"select">) {
+  const { id, options } = control;
+  return (
+    <Select value={String(values[id])} onValueChange={(v) => onChange(id, v)}>
+      <SelectTrigger size="sm" className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((c) => (
+          <SelectItem key={c} value={c}>
+            {c}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+// Segmented falls back to the dropdown when an option row overflows the
+// panel; measured after layout so the swap never paints.
+function SegmentedControl({ control, values, onChange }: ControlProps<"select">) {
+  const { id, label, options } = control;
+  const listRef = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (list) setOverflows(list.scrollWidth > list.clientWidth);
+  }, [options]);
+
+  if (overflows) {
+    return <SelectOptions control={control} values={values} onChange={onChange} />;
+  }
   return (
     <Field label={label}>
-      {widget === "segmented" ? (
-        <Tabs value={String(values[id])} onValueChange={(v) => onChange(id, v)}>
-          <TabsList className={SEGMENT_LIST}>
-            {options.map((c) => (
-              <TabsTrigger key={c} value={c} className={SEGMENT_TRIGGER}>
-                {c}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      ) : (
-        <Select value={String(values[id])} onValueChange={(v) => onChange(id, v)}>
-          <SelectTrigger size="sm" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
+      <Tabs value={String(values[id])} onValueChange={(v) => onChange(id, v)}>
+        <TabsList ref={listRef} className={SEGMENT_LIST}>
+          {options.map((c) => (
+            <TabsTrigger key={c} value={c} className={SEGMENT_TRIGGER}>
+              {c}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    </Field>
+  );
+}
+
+function SelectControl({ control, values, onChange }: ControlProps<"select">) {
+  if (control.widget === "segmented") {
+    return (
+      <SegmentedControl control={control} values={values} onChange={onChange} />
+    );
+  }
+  return (
+    <Field label={control.label}>
+      <SelectOptions control={control} values={values} onChange={onChange} />
     </Field>
   );
 }
@@ -268,9 +313,13 @@ function FillControl({ control, values, onChange }: ControlProps<"fill">) {
         <Tabs
           value={value.kind}
           onValueChange={(v) => {
-            if (v === "color") onChange(id, { kind: "color", value: "#111111" });
+            if (v === "color")
+              onChange(id, { kind: "color", value: "#111111" });
             if (v === "image") {
-              onChange(id, { kind: "image", value: lastImageRef.current ?? EMPTY_IMAGE });
+              onChange(id, {
+                kind: "image",
+                value: lastImageRef.current ?? EMPTY_IMAGE,
+              });
             }
           }}
         >
@@ -291,7 +340,7 @@ function FillControl({ control, values, onChange }: ControlProps<"fill">) {
         )}
         {value.kind === "image" && (
           <ImagePicker
-            hasImage={value.value !== EMPTY_IMAGE}
+            label={value.value !== EMPTY_IMAGE ? "Replace image" : "Upload image"}
             onPick={(dataUrl) => {
               lastImageRef.current = dataUrl;
               onChange(id, { kind: "image", value: dataUrl });
@@ -308,7 +357,7 @@ function ImageControl({ control, values, onChange }: ControlProps<"image">) {
   return (
     <Field label={control.label}>
       <ImagePicker
-        hasImage={typeof value === "string"}
+        label={typeof value === "string" ? "Replace image" : "Upload image"}
         onPick={(dataUrl) => onChange(control.id, dataUrl)}
       />
     </Field>
@@ -334,6 +383,23 @@ function FontControl({ control, values, onChange }: ControlProps<"font">) {
         </SelectContent>
       </Select>
     </Field>
+  );
+}
+
+// contract.md §4: an action's state is its press count — the button is
+// stateless and only increments; the count itself stays in values, off-screen.
+function ActionControl({ control, values, onChange }: ControlProps<"action">) {
+  const { id, label } = control;
+  const count = Number(values[id]);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-8 w-full font-mono text-xs"
+      onClick={() => onChange(id, count + 1)}
+    >
+      {label}
+    </Button>
   );
 }
 
@@ -366,6 +432,77 @@ function SeedControl({ control, values, onChange }: ControlProps<"seed">) {
   );
 }
 
+// contract.md §4: array of data URLs, at most `max` entries — upload
+// appends, rows remove and reorder.
+function MultiImageControl({
+  control,
+  values,
+  onChange,
+}: ControlProps<"multiImage">) {
+  const images = values[control.id] as string[];
+  const atMax = control.max !== null && images.length >= control.max;
+  const move = (from: number, to: number) => {
+    const next = [...images];
+    const [taken] = next.splice(from, 1);
+    next.splice(to, 0, taken);
+    onChange(control.id, next);
+  };
+  return (
+    <Field label={control.label}>
+      <div className="flex flex-col gap-2">
+        {images.map((src, i) => (
+          <div key={i} className="flex items-center gap-1">
+            <img
+              src={src}
+              alt=""
+              className="size-8 shrink-0 rounded-sm border object-cover"
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              title="Move up"
+              disabled={i === 0}
+              onClick={() => move(i, i - 1)}
+            >
+              <ArrowUp className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              title="Move down"
+              disabled={i === images.length - 1}
+              onClick={() => move(i, i + 1)}
+            >
+              <ArrowDown className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              title="Remove image"
+              onClick={() =>
+                onChange(
+                  control.id,
+                  images.filter((_, j) => j !== i),
+                )
+              }
+            >
+              <X className="size-3.5" />
+            </Button>
+          </div>
+        ))}
+        <ImagePicker
+          label={atMax ? `Max ${control.max} images` : "Add image"}
+          disabled={atMax}
+          onPick={(dataUrl) => onChange(control.id, [...images, dataUrl])}
+        />
+      </div>
+    </Field>
+  );
+}
+
 /** Router: one component per control kind. */
 function ControlRow({
   control,
@@ -378,23 +515,53 @@ function ControlRow({
 }) {
   switch (control.kind) {
     case "slider":
-      return <SliderControl control={control} values={values} onChange={onChange} />;
+      return (
+        <SliderControl control={control} values={values} onChange={onChange} />
+      );
     case "toggle":
-      return <ToggleControl control={control} values={values} onChange={onChange} />;
+      return (
+        <ToggleControl control={control} values={values} onChange={onChange} />
+      );
     case "color":
-      return <ColorControl control={control} values={values} onChange={onChange} />;
+      return (
+        <ColorControl control={control} values={values} onChange={onChange} />
+      );
     case "text":
-      return <TextControl control={control} values={values} onChange={onChange} />;
+      return (
+        <TextControl control={control} values={values} onChange={onChange} />
+      );
     case "select":
-      return <SelectControl control={control} values={values} onChange={onChange} />;
+      return (
+        <SelectControl control={control} values={values} onChange={onChange} />
+      );
     case "fill":
-      return <FillControl control={control} values={values} onChange={onChange} />;
+      return (
+        <FillControl control={control} values={values} onChange={onChange} />
+      );
     case "image":
-      return <ImageControl control={control} values={values} onChange={onChange} />;
+      return (
+        <ImageControl control={control} values={values} onChange={onChange} />
+      );
     case "font":
-      return <FontControl control={control} values={values} onChange={onChange} />;
+      return (
+        <FontControl control={control} values={values} onChange={onChange} />
+      );
     case "seed":
-      return <SeedControl control={control} values={values} onChange={onChange} />;
+      return (
+        <SeedControl control={control} values={values} onChange={onChange} />
+      );
+    case "action":
+      return (
+        <ActionControl control={control} values={values} onChange={onChange} />
+      );
+    case "multiImage":
+      return (
+        <MultiImageControl
+          control={control}
+          values={values}
+          onChange={onChange}
+        />
+      );
   }
 }
 
@@ -414,7 +581,12 @@ export function ControlPanel({
   const sections = controlSections(controls);
 
   const renderRow = (control: ResolvedControl) => (
-    <ControlRow key={control.id} control={control} values={values} onChange={onChange} />
+    <ControlRow
+      key={control.id}
+      control={control}
+      values={values}
+      onChange={onChange}
+    />
   );
 
   return (
@@ -428,8 +600,12 @@ export function ControlPanel({
           </div>
         ) : (
           sections.map((section, i) => (
-            <Accordion key={section.name} title={section.name} defaultOpen={i < 2}>
-              <div className="box-border flex w-[var(--panel-w)] flex-col gap-4 px-4 pb-4 pt-2">
+            <Accordion
+              key={section.name}
+              title={section.name}
+              defaultOpen={i < 2}
+            >
+              <div className="box-border flex w-[var(--panel-w)] flex-col gap-2 px-4 pb-4 pt-2">
                 {section.controls.map(renderRow)}
               </div>
             </Accordion>

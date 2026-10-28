@@ -6,7 +6,7 @@ import { load, resolveToolsRoot, UsageError } from "./tools-root.ts";
 import { startDevServer } from "./launcher.ts";
 
 export async function main(argv: readonly string[]): Promise<void> {
-  const registryPath = join(homedir(), ".blocks", "registry.json");
+  const registryPath = join(homedir(), ".mosaic", "registry.json");
   try {
     const toolsRoot = resolveToolsRoot(argv, process.cwd(), registryPath);
     // The upsert left the opened root at the front; the rest of the registry

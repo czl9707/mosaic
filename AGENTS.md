@@ -1,10 +1,10 @@
-# Blocks
+# Mosaic
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `czl9707/blocks` (via `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `czl9707/mosaic` (via `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

@@ -54,7 +54,7 @@ function escapeRegExp(s: string): string {
  * beyond its own declaration line. A declared-but-unused id occurs exactly
  * once; any real reference (values.<id>, destructuring) makes two.
  * Notably `seed` may legitimately be consumed by the system alone
- * (`seed: seed(...)` = two occurrences) and still drive args.random.
+ * (`seed: seed(...)` = two occurrences) and still seed its values-slot stream.
  */
 function idReferenced(id: string, source: string): boolean {
   const hits = source.match(new RegExp(`\\b${escapeRegExp(id)}\\b`, "g")) ?? [];
@@ -75,7 +75,7 @@ export function validateTool(
   } else if (!isZodObject(controls)) {
     findings.push({
       rule: "R2",
-      message: "`controls` must be a zod object schema built from Blocks control helpers",
+      message: "`controls` must be a zod object schema built from Mosaic control helpers",
     });
   } else {
     const shape = shapeOf(controls) as Record<string, z.ZodType>;
@@ -87,7 +87,7 @@ export function validateTool(
         findings.push({
           rule: "R2",
           control: id,
-          message: `Control "${id}" is not declared with a Blocks control helper (bare zod schema or non-schema)`,
+          message: `Control "${id}" is not declared with a Mosaic control helper (bare zod schema or non-schema)`,
         });
         continue;
       }
@@ -109,6 +109,16 @@ export function validateTool(
           rule: "R4",
           control: id,
           message: `default ${JSON.stringify(meta.default)} is invalid for its own schema: ${detail}`,
+        });
+      }
+      // The action schema accepts any non-negative count (that is what the
+      // count becomes after presses); only R4 can demand a fresh Control
+      // start at exactly 0 (docs/contract.md §4, §6).
+      if (meta.type === "action" && meta.default !== 0) {
+        findings.push({
+          rule: "R4",
+          control: id,
+          message: `default ${JSON.stringify(meta.default)} is invalid for action: a press count starts at 0`,
         });
       }
     }
@@ -140,7 +150,7 @@ export function validateTool(
     if (source.includes(banned)) {
       findings.push({
         rule: "R6",
-        message: `source uses ${banned} — all variability must flow through args.random, args.time, and args.values`,
+        message: `source uses ${banned} — all variability must flow through args.time and args.values`,
       });
     }
   }

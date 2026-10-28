@@ -5,10 +5,10 @@ import { defineConfig } from "vite";
 import { VIRTUAL_TOOLS, toolsRootPlugin } from "./src/plugins/tools-root-plugin.ts";
 
 const appRoot = fileURLToPath(new URL(".", import.meta.url));
-const rawRoots = process.env.BLOCKS_STUDIO_ROOTS;
+const rawRoots = process.env.MOSAIC_STUDIO_ROOTS;
 if (rawRoots === undefined) {
   throw new Error(
-    "blocks studio: set BLOCKS_STUDIO_ROOTS to the JSON array of Tools roots (the `studio` launcher sets it)",
+    "mosaic studio: set MOSAIC_STUDIO_ROOTS to the JSON array of Tools roots (the `studio` launcher sets it)",
   );
 }
 const toolsRoots = JSON.parse(rawRoots) as string[];
@@ -28,10 +28,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("../../libs/ui/src", import.meta.url)),
-      "blocks/tool": fileURLToPath(new URL("../../libs/contract/src/tool.ts", import.meta.url)),
-      "blocks/tool-registry": fileURLToPath(new URL("../../libs/contract/src/tool-registry.ts", import.meta.url)),
-      "blocks/validate": fileURLToPath(new URL("../../libs/contract/src/validate.ts", import.meta.url)),
-      "blocks/tool-loading": fileURLToPath(new URL("../../libs/contract/src/tool-loading.ts", import.meta.url)),
+      "mosaic/tool": fileURLToPath(new URL("../../libs/contract/src/tool.ts", import.meta.url)),
+      "mosaic/tool-registry": fileURLToPath(new URL("../../libs/contract/src/tool-registry.ts", import.meta.url)),
+      "mosaic/validate": fileURLToPath(new URL("../../libs/contract/src/validate.ts", import.meta.url)),
+      "mosaic/tool-loading": fileURLToPath(new URL("../../libs/contract/src/tool-loading.ts", import.meta.url)),
     },
   },
 });

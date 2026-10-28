@@ -18,10 +18,10 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["../../libs/ui/src/*"],
-      "blocks/tool": ["../../libs/contract/src/tool.ts"],
-      "blocks/tool-registry": ["../../libs/contract/src/tool-registry.ts"],
-      "blocks/validate": ["../../libs/contract/src/validate.ts"],
-      "blocks/tool-loading": ["../../libs/contract/src/tool-loading.ts"]
+      "mosaic/tool": ["../../libs/contract/src/tool.ts"],
+      "mosaic/tool-registry": ["../../libs/contract/src/tool-registry.ts"],
+      "mosaic/validate": ["../../libs/contract/src/validate.ts"],
+      "mosaic/tool-loading": ["../../libs/contract/src/tool-loading.ts"]
     }
   },
   "include": ["src", "scripts", "test", "vite.config.ts"]

@@ -17,7 +17,7 @@ function run(args: string[]) {
   return { status: res.status ?? -1, stdout: res.stdout, stderr: res.stderr };
 }
 
-describe("blocks validate CLI", () => {
+describe("mosaic validate CLI", () => {
   it("exits 0 and prints OK for a valid Tool", () => {
     const res = run(["validate", fixture("valid-tool")]);
     expect(res.status).toBe(0);

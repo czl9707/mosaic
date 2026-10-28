@@ -61,7 +61,7 @@ function ToolRow({ tool, selectedName, onSelect }: {
           tool.name === selectedName && "bg-accent",
         )}
       >
-        <span className="truncate">{tool.name}</span>
+        <span className="truncate">{tool.displayName}</span>
         <span
           ref={pathRef}
           className="min-w-0 flex-1 truncate text-right text-[10px] text-muted-foreground"

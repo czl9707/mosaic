@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CONTROL_META, slider } from "blocks/tool-registry";
+import { CONTROL_META, slider } from "mosaic/tool-registry";
 
 // Helpers cannot produce a sectionless Control (they require section), so it
 // is deleted by hand: R2 is the enforcement layer for JS Tools, where no TS

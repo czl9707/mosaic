@@ -12,10 +12,16 @@ import { validateTool, type ValidationFinding } from "./validate.js";
 export type ControlValues = Record<string, unknown>;
 
 /** A Tool as a host holds it. Filesystem-free: where the Tool came from is
- * the caller's concern; `name` is display identity only. */
+ * the caller's concern; `name` is identity (the Tool directory's name);
+ * `displayName` is what the UI shows — the module's `name` export when it is
+ * a usable string, `name` otherwise (docs/contract.md §2). */
 export interface LoadedTool {
   name: string;
+  displayName: string;
   findings: ValidationFinding[];
+  /** docs/contract.md §2 — the export is optional; anything but "static"
+   * loads as "motion". */
+  kind: "static" | "motion";
   /** The Manifest, keyed by Control id in declaration order. */
   controls: Record<string, ControlMeta>;
   /** Present when tool.ts loaded, findings or not; absent when it failed to load. */
@@ -45,7 +51,7 @@ function controlsFromModule(
     if (meta === undefined) {
       throw new MetadataError(
         id,
-        `Control "${id}" is not declared with a Blocks control helper`,
+        `Control "${id}" is not declared with a Mosaic control helper`,
       );
     }
     controls[id] = meta;
@@ -60,6 +66,13 @@ function controlsFromModule(
  * export is R3 (validate's finding; render is simply absent), and neither
  * throws. The Manifest is kept even when render is missing.
  */
+// Same fallback family as `kind` (§2): absent — or anything else — means the
+// directory name; a usable string is trimmed for display.
+function displayNameOf(name: string, mod: Record<string, unknown>): string {
+  if (typeof mod.name === "string" && mod.name.trim().length > 0) return mod.name.trim();
+  return name;
+}
+
 export async function loadTool(name: string, source: ToolSource): Promise<LoadedTool> {
   let mod: Record<string, unknown>;
   try {
@@ -67,10 +80,12 @@ export async function loadTool(name: string, source: ToolSource): Promise<Loaded
   } catch (err) {
     return {
       name,
+      displayName: name,
       findings: [
         { rule: "R1", message: `tool.ts failed to load: ${String(err)}` },
       ],
       controls: {},
+      kind: "motion",
     };
   }
 
@@ -89,7 +104,8 @@ export async function loadTool(name: string, source: ToolSource): Promise<Loaded
     typeof mod.default === "function"
       ? (mod.default as (args: RenderArgs) => void)
       : undefined;
-  return { name, findings, controls, render };
+  const kind = mod.kind === "static" ? "static" : "motion";
+  return { name, displayName: displayNameOf(name, mod), findings, kind, controls, render };
 }
 
 /**
@@ -121,7 +137,9 @@ export type ResolvedControl =
   | { kind: "fill"; id: string; label: string }
   | { kind: "image"; id: string; label: string }
   | { kind: "font"; id: string; label: string }
-  | { kind: "seed"; id: string; label: string };
+  | { kind: "seed"; id: string; label: string }
+  | { kind: "action"; id: string; label: string }
+  | { kind: "multiImage"; id: string; label: string; max: number | null };
 
 export type ControlSection = { name: string; controls: ResolvedControl[] };
 
@@ -180,6 +198,17 @@ export function resolveControl(id: string, meta: ControlMeta): ResolvedControl {
       return { kind: "font", id, label: meta.label };
     case "seed":
       return { kind: "seed", id, label: meta.label };
+    case "action":
+      return { kind: "action", id, label: meta.label };
+    case "multiImage": {
+      const { max } = typeOptions;
+      if (max !== undefined && typeof max !== "number") {
+        throw new Error(`multiImage "${meta.label}": max must be a number`);
+      }
+      return { kind: "multiImage", id, label: meta.label, max: max ?? null };
+    }
+    default:
+      throw new Error(`control "${meta.label}": no panel resolution for type "${type}"`);
   }
 }
 

@@ -2,7 +2,7 @@ import { RotateCcw } from "lucide-react";
 import { ControlPanel } from "../control-panel/control-panel";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { LoadedTool, ControlValues } from "blocks/tool-loading";
+import type { LoadedTool, ControlValues } from "mosaic/tool-loading";
 import { PANEL_W, ROW_H } from "./vars";
 
 function PaneTitle({ children, trailing }: { children: React.ReactNode; trailing?: React.ReactNode }) {

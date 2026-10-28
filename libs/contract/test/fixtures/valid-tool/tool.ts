@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { slider, toggle, color, text, select, fill, image, font, seed } from "blocks/tool-registry";
-import type { RenderArgs } from "blocks/tool";
+import { slider, toggle, color, text, select, fill, image, font, seed } from "mosaic/tool-registry";
+import type { RenderArgs } from "mosaic/tool";
 
 export const controls = z.object({
   speed: slider({ min: 0, max: 5, step: 0.1 }, { default: 1, label: "Speed", section: "Motion" }),
   showGrid: toggle(undefined, { default: false, label: "Show grid", section: "Grid" }),
   ink: color(undefined, { default: "#33ccff", label: "Ink", section: "Color" }),
-  title: text({ multiline: false }, { default: "blocks", label: "Title", section: "Text" }),
+  title: text({ multiline: false }, { default: "mosaic", label: "Title", section: "Text" }),
   mode: select({ options: ["dots", "lines", "rings"] }, { default: "dots", label: "Mode", section: "Style" }),
   bg: fill(undefined, { default: { kind: "color", value: "#111111" }, label: "Background", section: "Color" }),
   stamp: image(undefined, { default: "data:image/png;base64,iVBORw0KGgo=", label: "Stamp", section: "Image" }),

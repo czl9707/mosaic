@@ -1,20 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  action,
   color,
+  multiImage,
   readControlMeta,
   seed,
   select,
   slider,
   toggle,
-} from "blocks/tool-registry";
-import type { ControlMeta } from "blocks/tool";
+} from "mosaic/tool-registry";
+import type { ControlMeta } from "mosaic/tool";
 import { controlSections, type ResolvedControl } from "../src/tool-loading.js";
 
 // Manifest entries come from the real Contract helpers — the same path the
 // Studio's loader takes — never from hand-written metadata fixtures.
 const metaOf = (id: string, schema: unknown): ControlMeta => {
   const meta = readControlMeta(schema);
-  if (!meta) throw new Error(`expected Blocks metadata on "${id}"`);
+  if (!meta) throw new Error(`expected Mosaic metadata on "${id}"`);
   return meta;
 };
 
@@ -133,6 +135,31 @@ describe("controlSections", () => {
       { kind: "select", id: "lots", label: "Lots", options: ["a", "b", "c", "d", "e"], widget: "dropdown" },
       { kind: "select", id: "forced", label: "Forced", options: ["x", "y"], widget: "dropdown" },
     ]);
+  });
+
+  it("action and multiImage resolve with their typeOptions", () => {
+    const controls = {
+      press: metaOf("press", action(undefined, { default: 0, label: "Press", section: "Input" })),
+      gallery: metaOf("gallery", multiImage({ max: 4 }, { default: [], label: "Gallery", section: "Input" })),
+      open: metaOf("open", multiImage(undefined, { default: [], label: "Open", section: "Input" })),
+    };
+    const sections = controlSections(controls);
+    expect(sections).toEqual([
+      {
+        name: "Input",
+        controls: [
+          { kind: "action", id: "press", label: "Press" },
+          { kind: "multiImage", id: "gallery", label: "Gallery", max: 4 },
+          { kind: "multiImage", id: "open", label: "Open", max: null },
+        ],
+      },
+    ]);
+  });
+
+  it("fails fast on a multiImage with a non-number max", () => {
+    const meta = readControlMeta(multiImage({ max: 3 }, { default: [], label: "G", section: "S" }))!;
+    const broken = { ...meta, typeOptions: { max: "3" } };
+    expect(() => controlSections({ g: broken })).toThrow(/max/);
   });
 
   it("hidden Controls are omitted from the panel", () => {

@@ -9,11 +9,11 @@ const appRoot = fileURLToPath(new URL("..", import.meta.url));
 
 // Fixture: a Tools root with one contract-valid Tool (docs/contract.md §2),
 // same known-good source the launcher tests use.
-const workDir = mkdtempSync(join(tmpdir(), "blocks-build-"));
+const workDir = mkdtempSync(join(tmpdir(), "mosaic-build-"));
 const toolsRoot = join(workDir, "tools");
 
-const VALID_TOOL = `import { z, slider } from "blocks/tool-registry";
-import type { RenderArgs } from "blocks/tool";
+const VALID_TOOL = `import { z, slider } from "mosaic/tool-registry";
+import type { RenderArgs } from "mosaic/tool";
 
 export type Values = z.infer<typeof controls>;
 
@@ -38,11 +38,11 @@ beforeAll(() => {
   const toolDir = join(toolsRoot, "demo");
   mkdirSync(toolDir, { recursive: true });
   writeFileSync(join(toolDir, "tool.ts"), VALID_TOOL);
-  process.env.BLOCKS_STUDIO_ROOTS = JSON.stringify([toolsRoot]);
+  process.env.MOSAIC_STUDIO_ROOTS = JSON.stringify([toolsRoot]);
 });
 
 afterAll(() => {
-  delete process.env.BLOCKS_STUDIO_ROOTS;
+  delete process.env.MOSAIC_STUDIO_ROOTS;
   rmSync(workDir, { recursive: true, force: true });
 });
 
@@ -53,7 +53,7 @@ describe("production build", () => {
     const assets = jsAssets(join(appRoot, "dist"));
     expect(assets.length).toBeGreaterThan(0);
     const bundle = assets.map((path) => readFileSync(path, "utf8")).join("\n");
-    expect(bundle).not.toContain("virtual:blocks-tools");
+    expect(bundle).not.toContain("virtual:mosaic-tools");
     // The fixture Tool came through the discovery glob: its known-good
     // label literal is in the bundle (quoting style is the minifier's).
     expect(bundle).toContain("Speed");

@@ -5,7 +5,7 @@ import {
   type LoopSource,
   type RenderLoopError,
 } from "../src/helper/render-loop";
-import type { RenderArgs } from "blocks/tool";
+import type { RenderArgs } from "mosaic/tool";
 
 // The loop under test is the real one — this doubles the seam, not the code.
 function manualLoop() {

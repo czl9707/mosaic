@@ -1,6 +1,6 @@
 /**
  * Tools-root resolution (docs/studio.md §1): the registry of absolute root
- * paths at ~/.blocks/registry.json, and the argv → root decision `studio`
+ * paths at ~/.mosaic/registry.json, and the argv → root decision `studio`
  * makes before anything starts.
  */
 
@@ -62,7 +62,7 @@ export function resolveToolsRoot(
   if (argv.length === 1) {
     const root = resolve(cwd, argv[0]);
     if (!existsSync(root)) {
-      throw new UsageError(`blocks studio: Tools root "${root}" does not exist`);
+      throw new UsageError(`mosaic studio: Tools root "${root}" does not exist`);
     }
     upsert(registryPath, root);
     return root;

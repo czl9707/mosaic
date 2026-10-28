@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ToolSource } from "blocks/tool";
-import { z, slider } from "blocks/tool-registry";
-import type { ToolGroup } from "virtual:blocks-tools";
+import type { ToolSource } from "mosaic/tool";
+import { z, slider } from "mosaic/tool-registry";
+import type { ToolGroup } from "virtual:mosaic-tools";
 import { createToolLoader } from "../src/helper/tool-loader.ts";
 
 // In-memory sources through the loader's dependency seam — no fetch, no

@@ -7,12 +7,12 @@ import { DISCOVERY_MODULE } from "../src/helper/tool-discovery.ts";
 
 // Fixture: a Tools root with one contract-valid Tool (docs/contract.md §2),
 // plus a second registered root so the sidebar-union combiner is exercised.
-const workDir = mkdtempSync(join(tmpdir(), "blocks-launcher-"));
+const workDir = mkdtempSync(join(tmpdir(), "mosaic-launcher-"));
 const toolsRoot = join(workDir, "tools");
 const secondRoot = join(workDir, "tools-other");
 
-const VALID_TOOL = `import { z, slider } from "blocks/tool-registry";
-import type { RenderArgs } from "blocks/tool";
+const VALID_TOOL = `import { z, slider } from "mosaic/tool-registry";
+import type { RenderArgs } from "mosaic/tool";
 
 export type Values = z.infer<typeof controls>;
 

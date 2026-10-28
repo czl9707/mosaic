@@ -6,7 +6,7 @@
 
 // Cross-file contract: the plugin joins this name under the Tools root as
 // its discovery module id (src/plugins/tools-root-plugin.ts).
-export const DISCOVERY_MODULE = "__blocks-tools.discovery.ts";
+export const DISCOVERY_MODULE = "__mosaic-tools.discovery.ts";
 
 export type DiscoveredTool = {
   name: string;
@@ -20,7 +20,7 @@ export function byName(a: { name: string }, b: { name: string }): number {
 export function toolNameFromKey(key: string): string {
   const parts = key.split("/");
   if (parts.length !== 3 || parts[0] !== "." || parts[2] !== "tool.ts") {
-    throw new Error(`blocks studio: unexpected discovery glob key "${key}"`);
+    throw new Error(`mosaic studio: unexpected discovery glob key "${key}"`);
   }
   return parts[1];
 }
@@ -39,12 +39,12 @@ export function toToolList(
 export function toolNameFromPath(path: string, toolsRoot: string): string {
   const prefix = `${toolsRoot}/`;
   if (!path.startsWith(prefix)) {
-    throw new Error(`blocks studio: "${path}" is not under the Tools root "${toolsRoot}"`);
+    throw new Error(`mosaic studio: "${path}" is not under the Tools root "${toolsRoot}"`);
   }
   const rest = path.slice(prefix.length);
   const parts = rest.split("/");
   if (parts.length < 2) {
-    throw new Error(`blocks studio: "${path}" is not inside a Tool directory`);
+    throw new Error(`mosaic studio: "${path}" is not inside a Tool directory`);
   }
   return parts[0];
 }

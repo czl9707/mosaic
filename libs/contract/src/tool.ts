@@ -1,8 +1,8 @@
 /**
  * The Contract's interfaces (docs/contract.md): what a Tool's module is
  * shaped like, and what one Control is. Types only — the authoring helpers
- * live in blocks/tool-registry, validation in blocks/validate, and loading
- * in blocks/tool-loading.
+ * live in mosaic/tool-registry, validation in mosaic/validate, and loading
+ * in mosaic/tool-loading.
  */
 
 /** The kinds of Control a panel knows how to render. */
@@ -15,7 +15,9 @@ export type ControlType =
   | "fill"
   | "image"
   | "font"
-  | "seed";
+  | "seed"
+  | "action"
+  | "multiImage";
 
 /** What the registry stamps onto every declared Control; what validate (R2)
  * and the panel read the Manifest through. */
@@ -38,31 +40,35 @@ export interface CommonOptions<T> {
   hidden?: boolean;
 }
 
+/** `image` is the one helper whose `default` may be omitted (none), per §4. */
 export type ImageCommonOptions = Omit<CommonOptions<string>, "default"> & { default?: string };
+
+export type MultiImageCommonOptions = CommonOptions<string[]>;
 
 /** A Fill Control's value: a solid color or an image data URL. */
 export type Fill =
   | { kind: "color"; value: string }
   | { kind: "image"; value: string };
 
-/** Everything a Tool's render entry receives to draw one frame. */
+/** Everything a Tool's render entry receives to draw one frame. Randomness
+ * arrives only through `seed` Control slots in `values` (docs/contract.md §5). */
 export interface RenderArgs<Values = any> {
   ctx: CanvasRenderingContext2D;
   width: number;
   height: number;
   /** Seconds since the Tool started rendering. */
   time: number;
-  /** The Tool's random source, derived from its Seed Control when it has one. */
-  random: () => number;
   values: Values;
 }
 
 /** The shape a Tool's `tool.ts` module must have (docs/contract.md §2):
- * exactly two contract exports — the Manifest and the render entry. Both
- * optional here: a module missing either is exactly what validate reports. */
+ * exactly two contract exports — the Manifest and the render entry — plus
+ * the optionals `kind` and `name`. All optional here: a module missing the
+ * contract exports is exactly what validate reports. */
 export interface ToolModule {
   controls?: unknown;
   default?: unknown;
+  name?: unknown;
 }
 
 /** How a Tool's source text and evaluated module are obtained. The seam

@@ -7,7 +7,7 @@ import { load, pick, resolveToolsRoot, upsert, UsageError } from "../scripts/too
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "blocks-tools-root-"));
+  dir = mkdtempSync(join(tmpdir(), "mosaic-tools-root-"));
 });
 
 afterEach(() => {

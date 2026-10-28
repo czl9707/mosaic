@@ -1,8 +1,8 @@
 {
-  "name": "blocks",
+  "name": "mosaic",
   "version": "0.1.0",
   "private": true,
-  "description": "Blocks studio: Tool Contract, Control helpers, and the validate core",
+  "description": "Mosaic studio: Tool Contract, Control helpers, and the validate core",
   "type": "module",
   "exports": {
     "./tool": "./dist/tool.js",
@@ -19,10 +19,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "seedrandom": "^3.0.5",
     "zod": "^4.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/seedrandom": "^3.0.8",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vitest": "^3.0.0"

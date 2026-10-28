@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { slider } from "blocks/tool-registry";
+import { slider } from "mosaic/tool-registry";
 
 export const controls = z.object({
   n: z.number(),

@@ -1,4 +1,4 @@
-import type { ToolSource } from "blocks/tool";
+import type { ToolSource } from "mosaic/tool";
 
 /**
  * Browser half of the ToolSource adapter pair (docs/studio.md §5; the file
@@ -10,7 +10,7 @@ export async function toolSourceFromUrl(url: string): Promise<ToolSource> {
   const busted = `${url}?t=${Date.now()}`;
   const res = await fetch(busted);
   if (!res.ok) {
-    throw new Error(`blocks studio: ${res.status} ${res.statusText} fetching ${url}`);
+    throw new Error(`mosaic studio: ${res.status} ${res.statusText} fetching ${url}`);
   }
   const source = await res.text();
   let mod: Promise<Record<string, unknown>> | null = null;

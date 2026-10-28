@@ -1,4 +1,4 @@
-import type { RenderArgs } from "blocks/tool";
+import type { RenderArgs } from "mosaic/tool";
 
 /**
  * Tests pump ticks by hand; production binds requestAnimationFrame

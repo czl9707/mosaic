@@ -1,26 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
   CURATED_FONTS,
+  action,
   color,
   fill,
   font,
   image,
+  multiImage,
   readControlMeta,
   seed,
   select,
   slider,
   text,
   toggle,
-} from "blocks/tool-registry";
+} from "mosaic/tool-registry";
 
 const metaOf = (schema: unknown) => {
   const meta = readControlMeta(schema);
-  if (!meta) throw new Error("expected Blocks metadata on schema");
+  if (!meta) throw new Error("expected Mosaic metadata on schema");
   return meta;
 };
 
 describe("control helpers", () => {
-  it("attach Blocks metadata to the schema", () => {
+  it("attach Mosaic metadata to the schema", () => {
     const s = slider({ min: 0, max: 5, step: 0.1 }, { default: 1, label: "Speed", section: "Motion" });
     expect(metaOf(s)).toMatchObject({
       type: "slider",
@@ -109,9 +111,59 @@ describe("control helpers", () => {
     expect(CURATED_FONTS.length).toBeGreaterThan(0);
   });
 
-  it("seed accepts non-negative integers only", () => {
+  it("action counts presses as a non-negative integer starting at zero", () => {
+    const a = action(undefined, { default: 0, label: "Pop", section: "Interaction" });
+    expect(metaOf(a)).toMatchObject({
+      type: "action",
+      typeOptions: {},
+      default: 0,
+      label: "Pop",
+      section: "Interaction",
+    });
+    expect(a.parse(0)).toBe(0);
+    expect(a.parse(7)).toBe(7);
+    expect(() => a.parse(-1)).toThrow(/non-negative/);
+    expect(() => a.parse(1.5)).toThrow(/integer/);
+  });
+
+  it("multiImage holds data-URL strings and requires a default like every helper", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    const withDefault = multiImage(undefined, { default: [png], label: "Stamps", section: "Image" });
+    expect(metaOf(withDefault)).toMatchObject({
+      type: "multiImage",
+      typeOptions: {},
+      default: [png],
+      label: "Stamps",
+      section: "Image",
+    });
+    expect(withDefault.parse([png])).toEqual([png]);
+    expect(withDefault.parse(undefined)).toEqual([png]);
+    expect(() => withDefault.parse(["https://example.com/x.png"])).toThrow();
+    expect(() =>
+      multiImage(undefined, { label: "Stamps", section: "Image" } as never),
+    ).toThrow(/default/);
+  });
+
+  it("multiImage caps the array at max, one source of truth for panel and presets", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    const jpg = "data:image/jpeg;base64,/9j/4AAQ";
+    const capped = multiImage({ max: 2 }, { default: [png], label: "Stamps", section: "Image" });
+    expect(metaOf(capped).typeOptions).toEqual({ max: 2 });
+    expect(capped.parse([png, jpg])).toEqual([png, jpg]);
+    expect(() => capped.parse([png, jpg, png])).toThrow();
+    expect(() => multiImage({ max: 0 }, { default: [], label: "Stamps", section: "Image" })).toThrow(/max/);
+  });
+
+  it("seed parses to a random stream seeded by the stored integer", () => {
     const s = seed(undefined, { default: 1, label: "Seed", section: "Random" });
-    expect(s.parse(0)).toBe(0);
+    expect(metaOf(s).default).toBe(1);
+    const sevenA = s.parse(7);
+    const sevenB = s.parse(7);
+    expect(typeof sevenA).toBe("function");
+    // Fresh instance per parse replays the same sequence — per-frame reset.
+    expect([sevenA(), sevenA(), sevenA()]).toEqual([sevenB(), sevenB(), sevenB()]);
+    const eight = s.parse(8);
+    expect([eight(), eight(), eight()]).not.toEqual([sevenA(), sevenA(), sevenA()]);
     expect(() => s.parse(-1)).toThrow(/non-negative/);
     expect(() => s.parse(1.5)).toThrow(/integer/);
   });

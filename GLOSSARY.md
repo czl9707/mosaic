@@ -1,4 +1,4 @@
-# Blocks
+# Mosaic
 
 An open, local-first studio where a coding agent builds small parametric visual tools (motion, generative, 2D) from plain-language briefs. Tools are plain project files — no platform lock-in.
 
@@ -9,6 +9,10 @@ An open, local-first studio where a coding agent builds small parametric visual 
 **Tool**:
 A small parametric visual program stored as plain files in the project: code, a Manifest, and optional Presets. The unit users create, tune, and share.
 _Avoid_: project (overloaded), app, brik
+
+**Display name**:
+The name the Studio shows for a Tool — its optional `name` export; absent, the Tool directory's name. Presentation only; the directory name stays the Tool's identity.
+_Avoid_: title, label (a label names a Control, never a Tool)
 
 **Manifest**:
 The control schema of a Tool: every tunable parameter declared as a typed Control. The contract that keeps a Tool portable and its UI generatable.
@@ -27,7 +31,7 @@ A named set of Control values for one Tool.
 _Avoid_: profile, save state
 
 **RenderArgs**:
-Everything a Tool's render entry receives to draw one frame: where it draws, the canvas size, elapsed time, its random source, and its Control values. Size and time come from the system; they are not Controls.
+Everything a Tool's render entry receives to draw one frame: where it draws, the canvas size, elapsed time, and its Control values. Size and time come from the system; they are not Controls.
 _Avoid_: frame (reserved for the animation frame itself), props, tick, state, context
 
 **Fill**:
@@ -35,8 +39,16 @@ A Control that is a solid color (with optional alpha) or an image — typically 
 _Avoid_: background, background settings
 
 **Seed**:
-A Control holding a non-negative integer that drives the Tool's random source. Same Control values ⇒ same output, every run.
+A Control holding a non-negative integer; the Tool sees the random stream seeded by it at the Control's slot in `values`. Several Seeds give independent streams. Same Control values ⇒ same output, every run.
 _Avoid_: rng, nonce
+
+**Action**:
+A Control whose value is a press count: the panel button is stateless and only increments it, and the Tool's `render` reacts by comparing the count against its previous frame. The count lives in `values`, so Presets stay serializable.
+_Avoid_: trigger, event, button (the button is the panel widget, not the Control)
+
+**MultiImage**:
+A Control holding an ordered list of image data URLs — upload appends, rows remove and reorder, `max` caps the list.
+_Avoid_: gallery, album, image list
 
 ### System parts
 

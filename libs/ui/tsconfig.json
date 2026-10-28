@@ -15,8 +15,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "blocks/tool": ["../contract/src/tool.ts"],
-      "blocks/validate": ["../contract/src/validate.ts"]
+      "mosaic/tool": ["../contract/src/tool.ts"],
+      "mosaic/validate": ["../contract/src/validate.ts"]
     }
   },
   "include": ["src", "test"]
