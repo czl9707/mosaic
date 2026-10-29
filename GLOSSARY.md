@@ -11,15 +11,15 @@ A small parametric visual program stored as plain files in the project: code, a 
 _Avoid_: project (overloaded), app, brik
 
 **Display name**:
-The name the Studio shows for a Tool — its optional `name` export; absent, the Tool directory's name. Presentation only; the directory name stays the Tool's identity.
+The name the Studio shows for a Tool — the Manifest's optional `name`; absent, the Tool directory's name. Presentation only; the directory name stays the Tool's identity.
 _Avoid_: title, label (a label names a Control, never a Tool)
 
 **Manifest**:
-The control schema of a Tool: every tunable parameter declared as a typed Control. The contract that keeps a Tool portable and its UI generatable.
+The data file (`manifest.json`) declaring a Tool's every tunable parameter as a typed Control descriptor; array order is panel order. The contract that keeps a Tool portable and its UI generatable.
 _Avoid_: config, spec, schema
 
 **Control**:
-A single named, typed, ranged parameter of a Tool (slider, color picker, toggle, upload, …). The only way a value in Tool code may vary.
+A single named, typed, ranged parameter of a Tool (slider, color picker, toggle, upload, …), declared as one descriptor in the Manifest. The only way a value in Tool code may vary.
 _Avoid_: param, knob, setting (settings = Control values at runtime)
 
 **Section**:
@@ -61,7 +61,7 @@ The instructions that teach a coding agent the Contract, so a brief becomes a To
 _Avoid_: prompt, system prompt
 
 **Studio**:
-The webapp that renders a Tool live and generates its Control panel from the Manifest. Editing happens in files; the Studio only displays. `pnpm studio` starts it.
+The webapp that renders a Tool live and generates its Control panel from the Manifest. In edit mode its panel writes the Manifest's `manifest.json` directly; every other edit happens in files. `pnpm studio` starts it.
 _Avoid_: viewer, editor, playground
 
 **Registry**:

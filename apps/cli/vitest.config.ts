@@ -9,9 +9,11 @@ export default defineConfig({
     alias: {
       "@": fileURLToPath(new URL("../../libs/ui/src", import.meta.url)),
       "mosaic/tool": fileURLToPath(new URL("../../libs/contract/src/tool.ts", import.meta.url)),
-      "mosaic/tool-registry": fileURLToPath(new URL("../../libs/contract/src/tool-registry.ts", import.meta.url)),
       "mosaic/validate": fileURLToPath(new URL("../../libs/contract/src/validate.ts", import.meta.url)),
       "mosaic/tool-loading": fileURLToPath(new URL("../../libs/contract/src/tool-loading.ts", import.meta.url)),
+      "mosaic/manifest-schema": fileURLToPath(new URL("../../libs/contract/src/manifest-schema.ts", import.meta.url)),
+      "mosaic/manifest-edit": fileURLToPath(new URL("../../libs/contract/src/manifest-edit.ts", import.meta.url)),
+      "mosaic/values-schema": fileURLToPath(new URL("../../libs/contract/src/values-schema.ts", import.meta.url)),
     },
   },
   test: {

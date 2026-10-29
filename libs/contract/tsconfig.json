@@ -13,9 +13,11 @@
     "baseUrl": ".",
     "paths": {
       "mosaic/tool": ["./src/tool.ts"],
-      "mosaic/tool-registry": ["./src/tool-registry.ts"],
       "mosaic/validate": ["./src/validate.ts"],
-      "mosaic/tool-loading": ["./src/tool-loading.ts"]
+      "mosaic/tool-loading": ["./src/tool-loading.ts"],
+      "mosaic/manifest-schema": ["./src/manifest-schema.ts"],
+      "mosaic/manifest-edit": ["./src/manifest-edit.ts"],
+      "mosaic/values-schema": ["./src/values-schema.ts"]
     }
   },
   "include": ["src", "test"],

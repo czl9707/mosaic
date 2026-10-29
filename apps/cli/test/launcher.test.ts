@@ -11,19 +11,25 @@ const workDir = mkdtempSync(join(tmpdir(), "mosaic-launcher-"));
 const toolsRoot = join(workDir, "tools");
 const secondRoot = join(workDir, "tools-other");
 
-const VALID_TOOL = `import { z, slider } from "mosaic/tool-registry";
-import type { RenderArgs } from "mosaic/tool";
+const VALID_TOOL = `import type { RenderArgs } from "mosaic/tool";
 
-export type Values = z.infer<typeof controls>;
+interface Values {
+  speed: number;
+}
 
-export const controls = z.object({
-  speed: slider({ min: 0, max: 5, step: 0.1 }, { default: 1, label: "Speed", section: "Motion" }),
-});
-
-export default function render(args: RenderArgs): void {
-  void args;
+export default function render(args: RenderArgs<Values>): void {
+  // The string literal survives the transform: the tests grep for it.
+  if (args.width < 0) throw new Error("demo-tool-bundled");
 }
 `;
+
+const VALID_MANIFEST = {
+  name: "Demo",
+  kind: "motion",
+  controls: [
+    { id: "speed", type: "slider", min: 0, max: 5, step: 0.1, default: 1, label: "Speed", section: "Motion" },
+  ],
+};
 
 let studio: StartedStudio;
 let closed = false;
@@ -32,9 +38,11 @@ beforeAll(async () => {
   const toolDir = join(toolsRoot, "demo");
   mkdirSync(toolDir, { recursive: true });
   writeFileSync(join(toolDir, "tool.ts"), VALID_TOOL);
+  writeFileSync(join(toolDir, "manifest.json"), `${JSON.stringify(VALID_MANIFEST, null, 2)}\n`);
   const otherDir = join(secondRoot, "verse");
   mkdirSync(otherDir, { recursive: true });
   writeFileSync(join(otherDir, "tool.ts"), VALID_TOOL);
+  writeFileSync(join(otherDir, "manifest.json"), `${JSON.stringify(VALID_MANIFEST, null, 2)}\n`);
   studio = await startDevServer([toolsRoot, secondRoot]);
 }, 60_000);
 
@@ -53,17 +61,16 @@ describe("dev-server launcher", () => {
   it("serves a Tool module from the Tools root", async () => {
     const res = await fetch(new URL(`/@fs${join(toolsRoot, "demo", "tool.ts")}`, studio.url));
     expect(res.ok).toBe(true);
-    // Known-good literals from the fixture source, not recomputed anywhere.
+    // Known-good literal from the fixture source, not recomputed anywhere.
     const body = await res.text();
-    expect(body).toContain('"Speed"');
-    expect(body).toContain("Motion");
+    expect(body).toContain("demo-tool-bundled");
   });
 
   it("serves a cache-busted Tool module URL (?t=) with fresh content", async () => {
     const url = `/@fs${join(toolsRoot, "demo", "tool.ts")}?t=1729`;
     const res = await fetch(new URL(url, studio.url));
     expect(res.ok).toBe(true);
-    expect(await res.text()).toContain('"Speed"');
+    expect(await res.text()).toContain("demo-tool-bundled");
   });
 
   it("serves the discovery module with the Tool's /@fs URL compiled in", async () => {

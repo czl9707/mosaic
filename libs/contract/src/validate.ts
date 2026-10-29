@@ -1,12 +1,12 @@
 /**
  * Checks that a Tool obeys the Contract (docs/contract.md §6). Pure over the
- * Tool's source text and its evaluated module: how those were obtained —
- * filesystem, network, editor buffer — stays with the caller (the ToolSource
- * adapters, docs/studio.md §2).
+ * Tool's source text, its evaluated module, and its Manifest data: how those
+ * were obtained — filesystem, network, editor buffer — stays with the caller
+ * (the ToolSource adapters, docs/studio.md §2).
  */
 
-import { z } from "zod";
-import { readControlMeta } from "./tool-registry.js";
+import { parseManifest, type ManifestIssue } from "./manifest-schema.js";
+import { controlValueSchema } from "./values-schema.js";
 import type { ToolModule } from "./tool.js";
 
 export type RuleId = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
@@ -34,31 +34,34 @@ const RESERVED_WORDS = new Set([
 
 const BANNED_SOURCES = ["Math.random", "Date.now", "performance.now"];
 
-// `instanceof z.ZodObject` would miss a Manifest built with the Tool
-// project's own zod copy (docs/studio.md §3 unpackaged aliasing); helper
-// metadata rides Symbol.for, so a shape is all R2 needs.
-function isZodObject(v: unknown): v is { shape: Record<string, unknown> } {
-  return typeof v === "object" && v !== null && "shape" in v;
-}
-
-function shapeOf(controls: unknown): Record<string, unknown> {
-  return isZodObject(controls) ? controls.shape : {};
-}
-
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**
- * R5: deliberately crude text search — the id must appear in the Tool source
- * beyond its own declaration line. A declared-but-unused id occurs exactly
- * once; any real reference (values.<id>, destructuring) makes two.
- * Notably `seed` may legitimately be consumed by the system alone
- * (`seed: seed(...)` = two occurrences) and still seed its values-slot stream.
+ * R5: deliberately crude text search over tool.ts — the id must appear in the
+ * source beyond a single mention, so a Control referenced once (a bare
+ * `values.<id>` read) is treated as unwired.
  */
 function idReferenced(id: string, source: string): boolean {
   const hits = source.match(new RegExp(`\\b${escapeRegExp(id)}\\b`, "g")) ?? [];
   return hits.length >= 2;
+}
+
+function r2Issues(issues: ManifestIssue[]): ValidationFinding[] {
+  return issues.map((issue) => ({
+    rule: "R2" as const,
+    message: issue.path ? `manifest.json: ${issue.path}: ${issue.message}` : `manifest.json: ${issue.message}`,
+  }));
+}
+
+/** R2 over the Manifest as data alone — judgeable with or without a loadable
+ * module (docs/contract.md §6): a broken tool.ts must not hide a broken
+ * manifest.json. The stale-controls-export check needs the module and stays
+ * in validateTool. */
+export function manifestFindings(manifestData: unknown): ValidationFinding[] {
+  const parsed = parseManifest(manifestData);
+  return parsed.ok ? [] : r2Issues(parsed.issues);
 }
 
 /** R1 — a module that cannot load — is the loader's finding, never this
@@ -66,62 +69,19 @@ function idReferenced(id: string, source: string): boolean {
 export function validateTool(
   source: string,
   mod: ToolModule,
+  manifestData: unknown,
 ): ValidationFinding[] {
   const findings: ValidationFinding[] = [];
 
-  const controls = mod.controls;
-  if (controls === undefined) {
-    findings.push({ rule: "R2", message: "no `controls` export — the Manifest is missing" });
-  } else if (!isZodObject(controls)) {
+  const parsed = parseManifest(manifestData);
+  if (!parsed.ok) {
+    findings.push(...r2Issues(parsed.issues));
+  }
+  if (mod.controls !== undefined) {
     findings.push({
       rule: "R2",
-      message: "`controls` must be a zod object schema built from Mosaic control helpers",
+      message: "the Manifest moved to manifest.json; delete the controls export",
     });
-  } else {
-    const shape = shapeOf(controls) as Record<string, z.ZodType>;
-    for (const id of Object.keys(shape)) {
-      const prop = shape[id];
-      if (prop === undefined) continue;
-      const meta = readControlMeta(prop);
-      if (meta === undefined) {
-        findings.push({
-          rule: "R2",
-          control: id,
-          message: `Control "${id}" is not declared with a Mosaic control helper (bare zod schema or non-schema)`,
-        });
-        continue;
-      }
-      if (typeof meta.section !== "string" || meta.section.length === 0) {
-        findings.push({
-          rule: "R2",
-          control: id,
-          message: `Control "${id}" must declare a non-empty section`,
-        });
-        continue;
-      }
-      // R4: the default must be valid against its own schema. The schema
-      // carries `.default(...)`, which zod trusts, so parse the stored
-      // default explicitly to make it earn the trust.
-      const check = prop.safeParse(meta.default);
-      if (!check.success) {
-        const detail = check.error.issues.map((i) => i.message).join("; ");
-        findings.push({
-          rule: "R4",
-          control: id,
-          message: `default ${JSON.stringify(meta.default)} is invalid for its own schema: ${detail}`,
-        });
-      }
-      // The action schema accepts any non-negative count (that is what the
-      // count becomes after presses); only R4 can demand a fresh Control
-      // start at exactly 0 (docs/contract.md §4, §6).
-      if (meta.type === "action" && meta.default !== 0) {
-        findings.push({
-          rule: "R4",
-          control: id,
-          message: `default ${JSON.stringify(meta.default)} is invalid for action: a press count starts at 0`,
-        });
-      }
-    }
   }
 
   if (typeof mod.default !== "function") {
@@ -131,18 +91,44 @@ export function validateTool(
     });
   }
 
-  for (const id of Object.keys(shapeOf(mod.controls))) {
-    if (!IDENTIFIER.test(id)) {
-      findings.push({ rule: "R7", control: id, message: `Control id "${id}" is not a valid JavaScript identifier` });
-    } else if (RESERVED_WORDS.has(id)) {
-      findings.push({ rule: "R7", control: id, message: `Control id "${id}" is a reserved word` });
-    }
-    if (!idReferenced(id, source)) {
-      findings.push({
-        rule: "R5",
-        control: id,
-        message: `Control "${id}" is declared but never referenced in the Tool's render code`,
-      });
+  // With no usable Manifest there are no Control ids, so the id-derived rules
+  // (R4, R5, R7) have nothing to check; R3 and R6 above and below still run.
+  if (parsed.ok) {
+    for (const descriptor of parsed.manifest.controls) {
+      // The seed schema transforms its parsed value to the random stream;
+      // safeParse keeps that side effect local to the discarded result.
+      const check = controlValueSchema(descriptor).safeParse(descriptor.default);
+      if (!check.success) {
+        const detail = check.error.issues.map((i) => i.message).join("; ");
+        findings.push({
+          rule: "R4",
+          control: descriptor.id,
+          message: `default ${JSON.stringify(descriptor.default)} is invalid for its ${descriptor.type} Control: ${detail}`,
+        });
+      }
+      // The action schema accepts any non-negative count (that is what the
+      // count becomes after presses); only R4 can demand a fresh Control
+      // start at exactly 0 (docs/contract.md §4, §6).
+      if (descriptor.type === "action" && descriptor.default !== 0) {
+        findings.push({
+          rule: "R4",
+          control: descriptor.id,
+          message: `default ${JSON.stringify(descriptor.default)} is invalid for action: a press count starts at 0`,
+        });
+      }
+
+      if (!IDENTIFIER.test(descriptor.id)) {
+        findings.push({ rule: "R7", control: descriptor.id, message: `Control id "${descriptor.id}" is not a valid JavaScript identifier` });
+      } else if (RESERVED_WORDS.has(descriptor.id)) {
+        findings.push({ rule: "R7", control: descriptor.id, message: `Control id "${descriptor.id}" is a reserved word` });
+      }
+      if (!idReferenced(descriptor.id, source)) {
+        findings.push({
+          rule: "R5",
+          control: descriptor.id,
+          message: `Control "${descriptor.id}" is declared but never referenced in the Tool's render code`,
+        });
+      }
     }
   }
 

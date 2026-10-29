@@ -12,19 +12,25 @@ const appRoot = fileURLToPath(new URL("..", import.meta.url));
 const workDir = mkdtempSync(join(tmpdir(), "mosaic-build-"));
 const toolsRoot = join(workDir, "tools");
 
-const VALID_TOOL = `import { z, slider } from "mosaic/tool-registry";
-import type { RenderArgs } from "mosaic/tool";
+const VALID_TOOL = `import type { RenderArgs } from "mosaic/tool";
 
-export type Values = z.infer<typeof controls>;
+interface Values {
+  speed: number;
+}
 
-export const controls = z.object({
-  speed: slider({ min: 0, max: 5, step: 0.1 }, { default: 1, label: "Speed", section: "Motion" }),
-});
-
-export default function render(args: RenderArgs): void {
-  void args;
+export default function render(args: RenderArgs<Values>): void {
+  // The string literal survives the minifier: the build test greps for it.
+  if (args.width < 0) throw new Error("demo-tool-bundled");
 }
 `;
+
+const VALID_MANIFEST = {
+  name: "Demo",
+  kind: "motion",
+  controls: [
+    { id: "speed", type: "slider", min: 0, max: 5, step: 0.1, default: 1, label: "Speed", section: "Motion" },
+  ],
+};
 
 function jsAssets(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -38,6 +44,7 @@ beforeAll(() => {
   const toolDir = join(toolsRoot, "demo");
   mkdirSync(toolDir, { recursive: true });
   writeFileSync(join(toolDir, "tool.ts"), VALID_TOOL);
+  writeFileSync(join(toolDir, "manifest.json"), `${JSON.stringify(VALID_MANIFEST, null, 2)}\n`);
   process.env.MOSAIC_STUDIO_ROOTS = JSON.stringify([toolsRoot]);
 });
 
@@ -55,8 +62,7 @@ describe("production build", () => {
     const bundle = assets.map((path) => readFileSync(path, "utf8")).join("\n");
     expect(bundle).not.toContain("virtual:mosaic-tools");
     // The fixture Tool came through the discovery glob: its known-good
-    // label literal is in the bundle (quoting style is the minifier's).
-    expect(bundle).toContain("Speed");
-    expect(bundle).toContain("Motion");
+    // marker literal is in the bundle (quoting style is the minifier's).
+    expect(bundle).toContain("demo-tool-bundled");
   }, 120_000);
 });

@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { useNavigate, useParams } from "react-router";
-import type { LoadedTool } from "mosaic/tool-loading";
 import type { StudioTool } from "../../studio";
 import { StudioHeader } from "./header";
 import { ToolSidebar } from "./left-sidebar";
@@ -14,7 +13,7 @@ import { ToolSidebar } from "./left-sidebar";
 export function StudioShell({ tools, toolsRoot, children }: {
   tools: StudioTool[];
   toolsRoot: string;
-  children: (tool: LoadedTool | undefined) => React.ReactNode;
+  children: (tool: StudioTool | undefined) => React.ReactNode;
 }) {
   const { toolName } = useParams();
   const navigate = useNavigate();

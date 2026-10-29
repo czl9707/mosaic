@@ -1,70 +1,58 @@
 // @vitest-environment jsdom
+import { createContext, useContext } from "react";
 import { cleanup, render, screen, act, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
-import { action, color, multiImage, readControlMeta, seed, slider } from "mosaic/tool-registry";
+import type { ControlDescriptor } from "mosaic/tool";
 import { Studio, type StudioTool } from "../src/studio";
 import { StudioShell } from "../src/components/layout/studio-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 
-// Metas come from the real Contract helpers — the same path the Studio's
-// loader takes — never from hand-written fixtures.
-const metaOf = (schema: unknown) => {
-  const meta = readControlMeta(schema);
-  if (!meta) throw new Error("expected Mosaic metadata on schema");
-  return meta;
-};
-
 const renderStub = () => undefined;
 
-// The Studio renders inside the App's shell and route table; the initial
-// entry stands in for the URL. The Shell owns the header/sidebar chrome, so
-// tests assert against the same tree the browser shows.
-const studioPage = (tools: StudioTool[], route = "/") => (
-  <MemoryRouter initialEntries={[route]}>
-    <ThemeProvider defaultTheme="system">
-      <TooltipProvider delayDuration={200}>
-        <Routes>
-          {/* The Studio keeps its old fallback-to-first semantics in tests,
-              so the default entry mounts the page with the first Tool. */}
-          <Route
-            path="/"
-            element={
-              <StudioShell tools={tools} toolsRoot="/home/dev/tools">
-                {(tool) => <Studio tools={tools} tool={tool ?? tools[0]} />}
-              </StudioShell>
-            }
-          />
-          <Route
-            path="/tools/:toolName"
-            element={
-              <StudioShell tools={tools} toolsRoot="/home/dev/tools">
-                {(tool) => <Studio tools={tools} tool={tool} />}
-              </StudioShell>
-            }
-          />
-        </Routes>
-        <Toaster position="bottom-center" />
-      </TooltipProvider>
-    </ThemeProvider>
-  </MemoryRouter>
-);
-const renderStudio = (tools: StudioTool[], route = "/") => render(studioPage(tools, route));
+const speed: ControlDescriptor = {
+  id: "speed", type: "slider", min: 0, max: 5, step: 0.1, default: 1,
+  label: "Speed", section: "Motion",
+};
+const hue: ControlDescriptor = {
+  id: "hue", type: "color", default: "#33ccff",
+  label: "Hue", section: "Color",
+};
+const note: ControlDescriptor = {
+  id: "note", type: "color", default: "#33ccff",
+  label: "Note", section: "Color", hidden: true,
+};
 
+// The Manifest comes from the loader as parsed data — the same path the
+// Studio's panel takes — never from hand-written meta records.
 const validTool: StudioTool = {
   name: "orbit-rings",
   displayName: "Orbit Rings",
   path: "/home/dev/tools/orbit-rings",
   findings: [],
   kind: "motion",
-  controls: {
-    speed: metaOf(slider({ min: 0, max: 5, step: 0.1 }, { default: 1, label: "Speed", section: "Motion" })),
-    hue: metaOf(color(undefined, { default: "#33ccff", label: "Hue", section: "Color" })),
-    note: { ...metaOf(color(undefined, { default: "#33ccff", label: "Note", section: "Color" })), hidden: true },
+  manifest: {
+    name: "Orbit Rings",
+    kind: "motion",
+    controls: [speed, hue, note],
   },
+  controls: [speed, hue, note],
+  render: renderStub,
+};
+
+const secondTool: StudioTool = {
+  name: "hue-shift",
+  displayName: "Hue Shift",
+  path: "/home/dev/tools/hue-shift",
+  findings: [],
+  kind: "static",
+  manifest: {
+    controls: [{ id: "h", type: "color", default: "#112233", label: "H", section: "Color" }],
+  },
+  controls: [{ id: "h", type: "color", default: "#112233", label: "H", section: "Color" }],
   render: renderStub,
 };
 
@@ -77,13 +65,70 @@ const brokenTool: StudioTool = {
     { rule: "R4", control: "radius", message: "Default 150 is out of range [10, 120]." },
     { rule: "R6", message: "source uses Math.random" },
   ],
-  controls: {},
+  manifest: { controls: [] },
+  controls: [],
   render: renderStub,
+};
+
+// The Studio renders inside the App's shell and route table; the initial
+// entry stands in for the URL. A data router (like the app's): the edit
+// blocker under test only runs under one. Live tools flow through context,
+// so a rerender with the SAME router replaces the tool set without losing
+// component state — the write-back reload path.
+const TestStudioCtx = createContext<{ tools: StudioTool[]; toolsRoot: string }>({
+  tools: [],
+  toolsRoot: "/home/dev/tools",
+});
+
+const TestIndexPage = () => {
+  const { tools, toolsRoot } = useContext(TestStudioCtx);
+  return (
+    <StudioShell tools={tools} toolsRoot={toolsRoot}>
+      {(tool) => <Studio tools={tools} tool={tool ?? tools[0]} />}
+    </StudioShell>
+  );
+};
+
+const TestToolPage = () => {
+  const { tools, toolsRoot } = useContext(TestStudioCtx);
+  return (
+    <StudioShell tools={tools} toolsRoot={toolsRoot}>
+      {(tool) => <Studio tools={tools} tool={tool} />}
+    </StudioShell>
+  );
+};
+
+const studioRoutes = [
+  { path: "/", element: <TestIndexPage /> },
+  { path: "/tools/:toolName", element: <TestToolPage /> },
+];
+
+const wrap = (router: ReturnType<typeof createMemoryRouter>, tools: StudioTool[]) => (
+  <TestStudioCtx.Provider value={{ tools, toolsRoot: "/home/dev/tools" }}>
+    <ThemeProvider defaultTheme="system">
+      <TooltipProvider delayDuration={200}>
+        <RouterProvider router={router} />
+        <Toaster position="bottom-center" />
+      </TooltipProvider>
+    </ThemeProvider>
+  </TestStudioCtx.Provider>
+);
+
+const studioHarness = (route = "/") => {
+  const router = createMemoryRouter(studioRoutes, { initialEntries: [route] });
+  return { render: (tools: StudioTool[]) => render(wrap(router, tools)), ui: (tools: StudioTool[]) => wrap(router, tools) };
+};
+
+const renderStudio = (tools: StudioTool[], route = "/") => {
+  const harness = studioHarness(route);
+  const view = harness.render(tools);
+  return { ...view, rerenderPage: harness.ui };
 };
 
 afterEach(() => {
   cleanup();
   toast.dismiss();
+  vi.unstubAllGlobals();
 });
 
 describe("Studio page", () => {
@@ -132,15 +177,15 @@ describe("Studio page", () => {
   });
 
   it("builds Control values for Tools that arrive after mount (discovery is async)", () => {
-    const { rerender } = renderStudio([]);
-    rerender(studioPage([validTool]));
+    const { rerender, rerenderPage } = renderStudio([]);
+    rerender(rerenderPage([validTool]));
     expect(screen.getByText("Speed")).toBeInTheDocument();
     expect(document.querySelector("canvas")).not.toBeNull();
   });
 
   it("honors /tools/:toolName for a Tool that arrives after mount", async () => {
-    const { rerender } = renderStudio([], "/tools/broken-circles");
-    rerender(studioPage([validTool, brokenTool], "/tools/broken-circles"));
+    const { rerender, rerenderPage } = renderStudio([], "/tools/broken-circles");
+    rerender(rerenderPage([validTool, brokenTool]));
     await waitFor(() => {
       expect(screen.getByText("Validate: 2 problems")).toBeInTheDocument();
     });
@@ -149,10 +194,8 @@ describe("Studio page", () => {
   it("a multi-section Tool gets one accordion trigger per section in first-appearance order", () => {
     const multi: StudioTool = {
       ...validTool,
-      controls: {
-        hue: validTool.controls.hue, // Color section first
-        speed: validTool.controls.speed, // Motion second
-      },
+      manifest: { ...validTool.manifest, controls: [hue, speed] },
+      controls: [hue, speed], // Color section first, Motion second
     };
     renderStudio([multi]);
     const color = screen.getByText("Color");
@@ -165,12 +208,31 @@ describe("Studio page", () => {
   it("a single-section Tool renders flat rows with no section trigger", () => {
     const single: StudioTool = {
       ...validTool,
-      controls: { speed: validTool.controls.speed }, // Speed only — one section
+      manifest: { ...validTool.manifest, controls: [speed] },
+      controls: [speed], // Speed only — one section
     };
     renderStudio([single]);
     expect(screen.getByText("Speed")).toBeInTheDocument();
     expect(screen.queryByText("Motion")).not.toBeInTheDocument();
   });
+
+  // jsdom has no canvas implementation; stubs the browser API, never the
+  // code under test.
+  const stub2dContext = () => {
+    const proto = HTMLCanvasElement.prototype as unknown as {
+      getContext: HTMLCanvasElement["getContext"];
+    };
+    const original = proto.getContext;
+    proto.getContext = (() => ({
+      save: () => {},
+      setTransform: () => {},
+      clearRect: () => {},
+      restore: () => {},
+    })) as unknown as HTMLCanvasElement["getContext"];
+    return () => {
+      proto.getContext = original;
+    };
+  };
 
   it("a Control edit updates values only — no re-validation, render keeps running", () => {
     const restore = stub2dContext();
@@ -198,24 +260,6 @@ describe("Studio page", () => {
       cleanup();
     }
   });
-
-  // jsdom has no canvas implementation; stubs the browser API, never the
-  // code under test.
-  const stub2dContext = () => {
-    const proto = HTMLCanvasElement.prototype as unknown as {
-      getContext: HTMLCanvasElement["getContext"];
-    };
-    const original = proto.getContext;
-    proto.getContext = (() => ({
-      save: () => {},
-      setTransform: () => {},
-      clearRect: () => {},
-      restore: () => {},
-    })) as unknown as HTMLCanvasElement["getContext"];
-    return () => {
-      proto.getContext = original;
-    };
-  };
 
   // jsdom has no layout; the stub pins offsetWidth (layout box) apart from
   // getBoundingClientRect (transformed rect) so the zoom test can tell them
@@ -307,13 +351,14 @@ describe("Studio page", () => {
     vi.useFakeTimers();
     try {
       const counts: number[] = [];
+      const go: ControlDescriptor = {
+        id: "go", type: "action", default: 0, label: "Go", section: "Motion",
+      };
       renderStudio([
         {
           ...validTool,
-          controls: {
-            ...validTool.controls,
-            go: metaOf(action(undefined, { default: 0, label: "Go", section: "Motion" })),
-          },
+          manifest: { ...validTool.manifest, controls: [...validTool.controls, go] },
+          controls: [...validTool.controls, go],
           render: (args) => { counts.push(args.values.go); },
         },
       ]);
@@ -341,12 +386,14 @@ describe("Studio page", () => {
   });
 
   it("a multiImage Control uploads to append, removes one, reorders, and caps at max", async () => {
+    const pics: ControlDescriptor = {
+      id: "pics", type: "multiImage", max: 2, default: [],
+      label: "Pics", section: "Color",
+    };
     const withMulti: StudioTool = {
       ...validTool,
-      controls: {
-        ...validTool.controls,
-        pics: metaOf(multiImage({ max: 2 }, { default: [], label: "Pics", section: "Color" })),
-      },
+      manifest: { ...validTool.manifest, controls: [...validTool.controls, pics] },
+      controls: [...validTool.controls, pics],
     };
     renderStudio([withMulti]);
     const srcs = () => [...document.querySelectorAll("img")].map((el) => el.getAttribute("src"));
@@ -384,13 +431,14 @@ describe("Studio page", () => {
     vi.useFakeTimers();
     try {
       const draws: number[][] = [];
+      const stream: ControlDescriptor = {
+        id: "stream", type: "seed", default: 5, label: "Seed", section: "Random",
+      };
       renderStudio([
         {
           ...validTool,
-          controls: {
-            ...validTool.controls,
-            stream: metaOf(seed(undefined, { default: 5, label: "Seed", section: "Random" })),
-          },
+          manifest: { ...validTool.manifest, controls: [...validTool.controls, stream] },
+          controls: [...validTool.controls, stream],
           render: (args) => { draws.push([args.values.stream(), args.values.stream()]); },
         },
       ]);
@@ -489,13 +537,13 @@ describe("Studio page", () => {
     vi.useFakeTimers();
     try {
       const draws: number[][] = [];
+      const a: ControlDescriptor = { id: "a", type: "seed", default: 1, label: "Seed A", section: "Random" };
+      const b: ControlDescriptor = { id: "b", type: "seed", default: 5, label: "Seed B", section: "Random" };
       renderStudio([
         {
           ...validTool,
-          controls: {
-            a: metaOf(seed(undefined, { default: 1, label: "Seed A", section: "Random" })),
-            b: metaOf(seed(undefined, { default: 5, label: "Seed B", section: "Random" })),
-          },
+          manifest: { ...validTool.manifest, controls: [a, b] },
+          controls: [a, b],
           render: (args) => { draws.push([args.values.a(), args.values.b()]); },
         },
       ]);
@@ -526,7 +574,7 @@ describe("Studio page", () => {
     try {
       const times: number[] = [];
       const render2 = (args: { time: number }) => { times.push(args.time); };
-      const { rerender } = renderStudio(
+      const { rerender, rerenderPage } = renderStudio(
         [{ ...validTool, render: render2 }],
       );
       act(() => {
@@ -540,7 +588,7 @@ describe("Studio page", () => {
 
       // A fresh Tool object (file changed) — the Studio resets the pause flag,
       // and time must continue from ~0, never jump into the far past.
-      rerender(studioPage([{ ...validTool, render: render2 }]));
+      rerender(rerenderPage([{ ...validTool, render: render2 }]));
       act(() => {
         vi.advanceTimersByTime(50);
       });
@@ -564,14 +612,14 @@ describe("Studio page", () => {
           throw new Error("radius became NaN");
         },
       };
-      const { rerender } = renderStudio([throwingTool]);
+      const { rerender, rerenderPage } = renderStudio([throwingTool]);
       act(() => {
         vi.advanceTimersByTime(100);
       });
       expect(screen.getByText("Render stopped")).toBeInTheDocument();
 
       // Live reload hands over a new Tool object for the same name.
-      rerender(studioPage([{ ...validTool }]));
+      rerender(rerenderPage([{ ...validTool }]));
       act(() => {
         vi.advanceTimersByTime(100);
       });
@@ -582,5 +630,240 @@ describe("Studio page", () => {
       restore();
       cleanup();
     }
+  });
+});
+
+describe("Studio edit mode", () => {
+  // The component seam: edits POST to the write endpoint; the mock records
+  // each request body (the new Manifest) so a flow asserts on what landed.
+  const stubManifestPost = (status = 200) => {
+    const bodies: Array<{ controls: Array<Record<string, unknown>> }> = [];
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify(status === 200 ? { path: "/m/manifest.json" } : { error: "write refused" }), { status });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return { bodies, fetchMock };
+  };
+
+  const openEditor = () => {
+    fireEvent.click(screen.getByTitle("Edit controls"));
+  };
+
+  it("normal mode is plain usage: no edit affordances anywhere", () => {
+    renderStudio([validTool]);
+    expect(screen.getByTitle("Edit controls")).toBeInTheDocument();
+    expect(screen.queryByTitle("Drag to reorder")).toBeNull();
+    expect(screen.queryByTitle("Hide control")).toBeNull();
+    expect(screen.queryByTitle("Set default from current value")).toBeNull();
+  });
+
+  it("renaming a Control commits the new label through the write endpoint", async () => {
+    const { bodies } = stubManifestPost();
+    renderStudio([validTool]);
+    openEditor();
+
+    const input = screen.getByDisplayValue("Speed");
+    fireEvent.change(input, { target: { value: "Velocity" } });
+    fireEvent.blur(input);
+
+    await waitFor(() => {
+      expect(bodies.length).toBe(1);
+    });
+    const posted = bodies[0]!.controls.find((c) => c.id === "speed");
+    expect(posted?.label).toBe("Velocity");
+    // Everything else travels unchanged: the write replaces the whole file.
+    expect(bodies[0]!.controls.find((c) => c.id === "hue")?.label).toBe("Hue");
+  });
+
+  it("hiding a Control dims it in place; unhiding restores it", async () => {
+    const { bodies } = stubManifestPost();
+    renderStudio([validTool]);
+    openEditor();
+
+    // Edit mode shows every Control at its Manifest position — hidden ones
+    // dimmed, not removed. Labels are input values in edit mode.
+    expect(screen.getByDisplayValue("Note")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Hue")).not.toBeNull();
+
+    // Hide Hue (second row).
+    fireEvent.click(screen.getAllByTitle("Hide control")[1]!);
+    await waitFor(() => {
+      expect(bodies.length).toBe(1);
+    });
+    expect(bodies[0]!.controls.find((c) => c.id === "hue")?.hidden).toBe(true);
+
+    // Hue stays on the panel, dimmed; its eye brings it back.
+    expect(screen.getByDisplayValue("Hue")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByTitle("Show control")[0]!);
+    await waitFor(() => {
+      expect(bodies.length).toBe(2);
+    });
+    expect(bodies[1]!.controls.find((c) => c.id === "hue")?.hidden).toBe(false);
+  });
+
+  it("dragging a Control by its grip reorders the Manifest's array — the panel order", async () => {
+    const { bodies } = stubManifestPost();
+    renderStudio([validTool]);
+    openEditor();
+
+    // jsdom has no layout: pin each row's box to its panel position so the
+    // drag's midpoint math sees real geometry.
+    const rectAt = (top: number) =>
+      ({
+        top, bottom: top + 32, height: 32, width: 200, left: 0, right: 200, x: 0, y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rows = document.querySelectorAll<HTMLElement>("[data-control-id]");
+    rows.forEach((el, i) => {
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rectAt(i * 40));
+    });
+
+    const grip = () => screen.getAllByTitle("Drag to reorder");
+    expect(grip().length).toBe(3); // one per row — hidden Controls show in edit mode
+
+    // Hue's grip, dragged above Speed's midline: the live preview reorders,
+    // the drop commits through the write endpoint.
+    fireEvent.pointerDown(grip()[1]!);
+    const move = new Event("pointermove");
+    Object.defineProperty(move, "clientY", { value: 10 });
+    window.dispatchEvent(move);
+    window.dispatchEvent(new Event("pointerup"));
+
+    await waitFor(() => {
+      expect(bodies.length).toBe(1);
+    });
+    expect(bodies[0]!.controls.map((c) => c.id)).toEqual(["hue", "speed", "note"]);
+    // The drop cleared the drag state: all grips remain, none ghosted.
+    expect(screen.getAllByTitle("Drag to reorder").length).toBe(3);
+  });
+
+  it("a grip drag that lands back where it started writes nothing", () => {
+    stubManifestPost();
+    renderStudio([validTool]);
+    openEditor();
+
+    const rows = document.querySelectorAll<HTMLElement>("[data-control-id]");
+    rows.forEach((el, i) => {
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+        top: i * 40, bottom: i * 40 + 32, height: 32, width: 200, left: 0, right: 200, x: 0, y: i * 40,
+        toJSON: () => ({}),
+      } as DOMRect);
+    });
+
+    fireEvent.pointerDown(screen.getAllByTitle("Drag to reorder")[1]!);
+    const move = new Event("pointermove");
+    Object.defineProperty(move, "clientY", { value: 1000 });
+    window.dispatchEvent(move);
+    window.dispatchEvent(new Event("pointerup"));
+    // Speed stays first; nothing was committed.
+    expect(screen.getByDisplayValue("Speed")).toBeInTheDocument();
+  });
+
+  it("pinning the current value writes it as the Control's default", async () => {
+    const { bodies } = stubManifestPost();
+    renderStudio([validTool]);
+    openEditor();
+
+    fireEvent.change(screen.getByDisplayValue("1"), { target: { value: "3" } });
+    fireEvent.click(screen.getAllByTitle("Set default from current value")[0]!);
+
+    await waitFor(() => {
+      expect(bodies.length).toBe(1);
+    });
+    expect(bodies[0]!.controls.find((c) => c.id === "speed")?.default).toBe(3);
+    expect(bodies[0]!.controls.find((c) => c.id === "hue")?.default).toBe("#33ccff");
+  });
+
+  it("edit mode survives a write-back reload of the same Tool; exits only on switching", async () => {
+    const { bodies } = stubManifestPost();
+    const view = renderStudio([validTool]);
+    openEditor();
+
+    // Commit one edit: the write lands, Vite reloads the Tool, and the
+    // Studio receives a fresh object for the same Tool name.
+    const input = screen.getByDisplayValue("Speed");
+    fireEvent.change(input, { target: { value: "Velocity" } });
+    fireEvent.blur(input);
+    await waitFor(() => {
+      expect(bodies.length).toBe(1);
+    });
+    const reloaded: StudioTool = {
+      ...validTool,
+      manifest: {
+        ...validTool.manifest,
+        controls: validTool.manifest.controls.map((c) =>
+          c.id === "speed" ? { ...c, label: "Velocity" } : c,
+        ),
+      },
+      controls: validTool.controls.map((c) =>
+        c.id === "speed" ? { ...c, label: "Velocity" } : c,
+      ),
+    };
+    view.rerender(view.rerenderPage([reloaded]));
+
+    // Same Tool: still in edit mode — the rename input for the new label and
+    // the grips are both present.
+    expect(screen.getByDisplayValue("Velocity")).toBeInTheDocument();
+    expect(screen.getAllByTitle("Drag to reorder").length).toBeGreaterThan(0);
+  });
+
+  it("a half-typed rename blocks navigation; declining stays, confirming proceeds", async () => {
+    stubManifestPost();
+    const confirmSpy = vi.spyOn(window, "confirm");
+    renderStudio([validTool, secondTool], "/tools/orbit-rings");
+    openEditor();
+
+    // Typed but uncommitted: dirty. Navigating away asks first.
+    fireEvent.change(screen.getByDisplayValue("Speed"), { target: { value: "Velocity" } });
+    confirmSpy.mockReturnValue(false);
+    fireEvent.click(screen.getByTitle("/home/dev/tools/hue-shift"));
+    await waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalled();
+    });
+    // Declined: still on orbit-rings, the half edit intact, still editing.
+    expect(screen.getByDisplayValue("Velocity")).toBeInTheDocument();
+    expect(screen.getAllByText("Orbit Rings").length).toBeGreaterThan(0);
+    expect(screen.getAllByTitle("Drag to reorder").length).toBeGreaterThan(0);
+
+    // Confirmed: navigation proceeds to hue-shift; plain usage there.
+    confirmSpy.mockReturnValue(true);
+    fireEvent.click(screen.getByTitle("/home/dev/tools/hue-shift"));
+    await waitFor(() => {
+      expect(screen.getAllByText("Hue Shift").length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByTitle("Drag to reorder")).toBeNull();
+  });
+
+  it("while dirty, beforeunload is canceled; a clean panel lets it through", () => {
+    stubManifestPost();
+    renderStudio([validTool]);
+    openEditor();
+    const unloadPrevented = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(unloadPrevented()).toBe(false);
+
+    fireEvent.change(screen.getByDisplayValue("Speed"), { target: { value: "Velocity" } });
+    expect(unloadPrevented()).toBe(true);
+  });
+
+  it("a failed write toasts the error and keeps the session state — no rollback", async () => {
+    stubManifestPost(500);
+    renderStudio([validTool]);
+    openEditor();
+
+    const input = screen.getByDisplayValue("Speed");
+    fireEvent.change(input, { target: { value: "Velocity" } });
+    fireEvent.blur(input);
+
+    // Sonner dispatches asynchronously.
+    await waitFor(() => {
+      expect(screen.getByText("write refused")).toBeInTheDocument();
+    });
+    // The session keeps the edit; the panel shows the renamed label.
+    expect(screen.getByDisplayValue("Velocity")).toBeInTheDocument();
   });
 });

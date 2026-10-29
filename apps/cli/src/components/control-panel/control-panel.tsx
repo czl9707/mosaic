@@ -1,12 +1,14 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import Color from "color";
-import { ArrowDown, ArrowUp, Dices, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Dices, Eye, EyeOff, GripVertical, Pin, X } from "lucide-react";
 import {
   ColorPicker,
   ColorPickerHue,
@@ -35,10 +37,22 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { CURATED_FONTS } from "mosaic/tool-registry";
-import type { ControlMeta, Fill } from "mosaic/tool";
+import { CURATED_FONTS } from "mosaic/manifest-schema";
+import type { ControlDescriptor, Fill } from "mosaic/tool";
 import { controlSections, type ResolvedControl } from "mosaic/tool-loading";
 import type { ControlValues } from "mosaic/tool-loading";
+
+/** The panel's edit affordances, wired to the Manifest edit operations by
+ * the sidebar; absent in normal mode, where the panel is plain usage.
+ * onDirty tracks an uncommitted rename (a half-typed label) so the shell can
+ * block navigation away from it. */
+export interface PanelEditOps {
+  onRename: (id: string, label: string) => void;
+  onHide: (id: string, hidden: boolean) => void;
+  onMove: (id: string, toIndex: number) => void;
+  onSetDefault: (id: string) => void;
+  onDirty?: (dirty: boolean) => void;
+}
 
 // Segmented choices render as Tabs: the list reads as one outline button, the
 // active tab inverts.
@@ -50,6 +64,9 @@ type ControlProps<K extends ResolvedControl["kind"]> = {
   control: Extract<ResolvedControl, { kind: K }>;
   values: ControlValues;
   onChange: (id: string, value: unknown) => void;
+  edit?: PanelEditOps;
+  /** The drag handle cell; present only in edit mode. */
+  grip?: ReactNode;
 };
 
 function toHex(rgba: Parameters<typeof Color.rgb>[0]): string {
@@ -62,12 +79,115 @@ function toHex(rgba: Parameters<typeof Color.rgb>[0]): string {
     : `#${byte(r)}${byte(g)}${byte(b)}${alphaByte}`;
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({
+  control,
+  edit,
+  grip,
+  children,
+}: {
+  control: ResolvedControl;
+  edit?: PanelEditOps;
+  grip?: ReactNode;
+  children: ReactNode;
+}) {
+  // Fixed line height: the label line renders h-5 in both modes, so toggling
+  // edit mode never shifts the row.
   return (
     <div className="flex flex-col gap-2">
-      <Label className="text-xs">{label}</Label>
+      <div className="flex h-5 items-center gap-1">
+        {edit && grip}
+        <LabelSlot control={control} edit={edit} className="flex-1 min-w-0" />
+      </div>
       {children}
     </div>
+  );
+}
+
+// The row's label, shared by every control layout: plain text in normal
+// mode; in edit mode the rename affordance — a bare input with a dotted
+// border (deliberately not the value-slot Input), with the hide and pin
+// buttons beside it. The input matches the Label's text line so the swap
+// changes no height.
+function LabelSlot({
+  control,
+  edit,
+  className,
+}: {
+  control: ResolvedControl;
+  edit?: PanelEditOps;
+  className?: string;
+}) {
+  if (!edit) {
+    return <Label className={cn("text-xs leading-5", className)}>{control.label}</Label>;
+  }
+  // A rename input is uncontrolled (defaultValue), so typed-but-uncommitted
+  // text lives only here — the dirty flag lets the shell block navigation
+  // away from it. Unmounting while dirty clears the flag: edit mode turning
+  // off must not leave a phantom blocker behind.
+  const dirtyRef = useRef(false);
+  const setDirty = (dirty: boolean) => {
+    if (dirtyRef.current === dirty) return;
+    dirtyRef.current = dirty;
+    edit.onDirty?.(dirty);
+  };
+  // Unmount-only cleanup: this effect re-runs whenever the sidebar hands a
+  // fresh edit-ops object, and a mid-edit rerender must not clear the flag.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => setDirty(false), []);
+  return (
+    <span className={cn("flex min-w-0 items-center gap-0.5", className)}>
+      <input
+        className="h-5 min-w-0 flex-1 rounded-sm border border-dotted bg-transparent px-1 text-xs leading-5 outline-none focus:border-solid focus:bg-background"
+        aria-label={`Label for ${control.label}`}
+        defaultValue={control.label}
+        onChange={() => setDirty(true)}
+        onBlur={(e) => {
+          setDirty(false);
+          const label = e.target.value.trim();
+          if (label.length > 0 && label !== control.label) {
+            edit.onRename(control.id, label);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            e.currentTarget.value = control.label;
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      <Button
+        variant="ghost" size="icon" className="size-6 shrink-0"
+        title={control.hidden ? "Show control" : "Hide control"}
+        onClick={() => edit.onHide(control.id, !control.hidden)}
+      >
+        {control.hidden ? <Eye className="size-3" /> : <EyeOff className="size-3" />}
+      </Button>
+      <Button
+        variant="ghost" size="icon" className="size-6 shrink-0"
+        title="Set default from current value"
+        onClick={() => edit.onSetDefault(control.id)}
+      >
+        <Pin className="size-3" />
+      </Button>
+    </span>
+  );
+}
+
+// Six-dot handle at the row's right end; dragging it reorders the Manifest's
+// array (= panel order). Pointer events over window listeners — the row
+// follows the pointer wherever it goes, no drag-start capriciousness.
+function GripHandle({ onPointerDown }: { onPointerDown: (e: React.PointerEvent) => void }) {
+  return (
+    <Button
+      variant="ghost" size="icon"
+      className="size-6 shrink-0 cursor-grab touch-none active:cursor-grabbing"
+      title="Drag to reorder"
+      aria-label="Drag to reorder"
+      onPointerDown={onPointerDown}
+    >
+      <GripVertical className="size-3 text-muted-foreground" />
+    </Button>
   );
 }
 
@@ -158,12 +278,13 @@ function ImagePicker({
   );
 }
 
-function SliderControl({ control, values, onChange }: ControlProps<"slider">) {
-  const { id, label, min, max, step } = control;
+function SliderControl({ control, values, onChange, edit, grip }: ControlProps<"slider">) {
+  const { id, min, max, step } = control;
   const value = Number(values[id]);
   return (
-    <div className="grid grid-cols-[7rem_1fr_3.5rem] items-center gap-2">
-      <Label className="text-xs">{label}</Label>
+    <div className={cn("grid items-center gap-2", edit ? "grid-cols-[1.5rem_8.5rem_1fr_3.5rem]" : "grid-cols-[8.5rem_1fr_3.5rem]")}>
+      {edit && grip}
+      <LabelSlot control={control} edit={edit} />
       <Slider
         min={min}
         max={max}
@@ -187,11 +308,12 @@ function SliderControl({ control, values, onChange }: ControlProps<"slider">) {
   );
 }
 
-function ToggleControl({ control, values, onChange }: ControlProps<"toggle">) {
-  const { id, label } = control;
+function ToggleControl({ control, values, onChange, edit, grip }: ControlProps<"toggle">) {
+  const { id } = control;
   return (
-    <div className="grid grid-cols-[7rem_1fr] items-center gap-2">
-      <Label className="text-xs">{label}</Label>
+    <div className={cn("grid items-center gap-2", edit ? "grid-cols-[1.5rem_8.5rem_1fr]" : "grid-cols-[8.5rem_1fr]")}>
+      {edit && grip}
+      <LabelSlot control={control} edit={edit} />
       <Switch
         checked={Boolean(values[id])}
         onCheckedChange={(v) => onChange(id, v)}
@@ -201,9 +323,9 @@ function ToggleControl({ control, values, onChange }: ControlProps<"toggle">) {
   );
 }
 
-function ColorControl({ control, values, onChange }: ControlProps<"color">) {
+function ColorControl({ control, values, onChange, edit, grip }: ControlProps<"color">) {
   return (
-    <Field label={control.label}>
+    <Field control={control} edit={edit} grip={grip}>
       <ColorSwatch
         value={String(values[control.id])}
         onChange={(v) => onChange(control.id, v)}
@@ -212,11 +334,11 @@ function ColorControl({ control, values, onChange }: ControlProps<"color">) {
   );
 }
 
-function TextControl({ control, values, onChange }: ControlProps<"text">) {
-  const { id, label } = control;
+function TextControl({ control, values, onChange, edit, grip }: ControlProps<"text">) {
+  const { id } = control;
   if (control.multiline) {
     return (
-      <Field label={label}>
+      <Field control={control} edit={edit} grip={grip}>
         <Textarea
           className="min-h-16 text-xs"
           value={String(values[id])}
@@ -226,8 +348,9 @@ function TextControl({ control, values, onChange }: ControlProps<"text">) {
     );
   }
   return (
-    <div className="grid grid-cols-[7rem_1fr] items-center gap-2">
-      <Label className="text-xs">{label}</Label>
+    <div className={cn("grid items-center gap-2", edit ? "grid-cols-[1.5rem_8.5rem_1fr]" : "grid-cols-[8.5rem_1fr]")}>
+      {edit && grip}
+      <LabelSlot control={control} edit={edit} />
       <Input
         className="h-8 text-xs"
         value={String(values[id])}
@@ -241,7 +364,7 @@ function SelectOptions({
   control,
   values,
   onChange,
-}: ControlProps<"select">) {
+}: Pick<ControlProps<"select">, "control" | "values" | "onChange">) {
   const { id, options } = control;
   return (
     <Select value={String(values[id])} onValueChange={(v) => onChange(id, v)}>
@@ -261,8 +384,9 @@ function SelectOptions({
 
 // Segmented falls back to the dropdown when an option row overflows the
 // panel; measured after layout so the swap never paints.
-function SegmentedControl({ control, values, onChange }: ControlProps<"select">) {
-  const { id, label, options } = control;
+function SegmentedControl(props: ControlProps<"select">) {
+  const { control, values, onChange, edit, grip } = props;
+  const { id, options } = control;
   const listRef = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
 
@@ -272,10 +396,15 @@ function SegmentedControl({ control, values, onChange }: ControlProps<"select">)
   }, [options]);
 
   if (overflows) {
-    return <SelectOptions control={control} values={values} onChange={onChange} />;
+    // Same Field wrapper as the dropdown widget: the fallback keeps its label.
+    return (
+      <Field control={control} edit={edit} grip={grip}>
+        <SelectOptions control={control} values={values} onChange={onChange} />
+      </Field>
+    );
   }
   return (
-    <Field label={label}>
+    <Field control={control} edit={edit} grip={grip}>
       <Tabs value={String(values[id])} onValueChange={(v) => onChange(id, v)}>
         <TabsList ref={listRef} className={SEGMENT_LIST}>
           {options.map((c) => (
@@ -289,26 +418,25 @@ function SegmentedControl({ control, values, onChange }: ControlProps<"select">)
   );
 }
 
-function SelectControl({ control, values, onChange }: ControlProps<"select">) {
-  if (control.widget === "segmented") {
-    return (
-      <SegmentedControl control={control} values={values} onChange={onChange} />
-    );
+function SelectControl(props: ControlProps<"select">) {
+  if (props.control.widget === "segmented") {
+    return <SegmentedControl {...props} />;
   }
+  const { control, values, onChange, edit, grip } = props;
   return (
-    <Field label={control.label}>
+    <Field control={control} edit={edit} grip={grip}>
       <SelectOptions control={control} values={values} onChange={onChange} />
     </Field>
   );
 }
 
-function FillControl({ control, values, onChange }: ControlProps<"fill">) {
+function FillControl({ control, values, onChange, edit, grip }: ControlProps<"fill">) {
   const id = control.id;
   const value = values[id] as Fill;
   // An uploaded image survives a round-trip through the Color tab.
   const lastImageRef = useRef<string | undefined>(undefined);
   return (
-    <Field label={control.label}>
+    <Field control={control} edit={edit} grip={grip}>
       <div className="flex flex-col gap-2">
         <Tabs
           value={value.kind}
@@ -352,10 +480,10 @@ function FillControl({ control, values, onChange }: ControlProps<"fill">) {
   );
 }
 
-function ImageControl({ control, values, onChange }: ControlProps<"image">) {
+function ImageControl({ control, values, onChange, edit, grip }: ControlProps<"image">) {
   const value = values[control.id];
   return (
-    <Field label={control.label}>
+    <Field control={control} edit={edit} grip={grip}>
       <ImagePicker
         label={typeof value === "string" ? "Replace image" : "Upload image"}
         onPick={(dataUrl) => onChange(control.id, dataUrl)}
@@ -364,9 +492,9 @@ function ImageControl({ control, values, onChange }: ControlProps<"image">) {
   );
 }
 
-function FontControl({ control, values, onChange }: ControlProps<"font">) {
+function FontControl({ control, values, onChange, edit, grip }: ControlProps<"font">) {
   return (
-    <Field label={control.label}>
+    <Field control={control} edit={edit} grip={grip}>
       <Select
         value={String(values[control.id])}
         onValueChange={(v) => onChange(control.id, v)}
@@ -388,9 +516,19 @@ function FontControl({ control, values, onChange }: ControlProps<"font">) {
 
 // contract.md §4: an action's state is its press count — the button is
 // stateless and only increments; the count itself stays in values, off-screen.
-function ActionControl({ control, values, onChange }: ControlProps<"action">) {
+// Edit mode swaps the press button for the label line: editing a label and
+// pressing the Control are different intents, never one row.
+function ActionControl({ control, values, onChange, edit, grip }: ControlProps<"action">) {
   const { id, label } = control;
   const count = Number(values[id]);
+  if (edit) {
+    return (
+      <div className="flex h-5 items-center gap-1">
+        {grip}
+        <LabelSlot control={control} edit={edit} className="flex-1 min-w-0" />
+      </div>
+    );
+  }
   return (
     <Button
       variant="outline"
@@ -403,11 +541,12 @@ function ActionControl({ control, values, onChange }: ControlProps<"action">) {
   );
 }
 
-function SeedControl({ control, values, onChange }: ControlProps<"seed">) {
-  const { id, label } = control;
+function SeedControl({ control, values, onChange, edit, grip }: ControlProps<"seed">) {
+  const { id } = control;
   return (
-    <div className="grid grid-cols-[7rem_1fr_auto] items-center gap-2">
-      <Label className="text-xs">{label}</Label>
+    <div className={cn("grid items-center gap-2", edit ? "grid-cols-[1.5rem_8.5rem_1fr_auto]" : "grid-cols-[8.5rem_1fr_auto]")}>
+      {edit && grip}
+      <LabelSlot control={control} edit={edit} />
       <Input
         className="h-8 font-mono text-xs"
         type="number"
@@ -438,6 +577,8 @@ function MultiImageControl({
   control,
   values,
   onChange,
+  edit,
+  grip,
 }: ControlProps<"multiImage">) {
   const images = values[control.id] as string[];
   const atMax = control.max !== null && images.length >= control.max;
@@ -448,7 +589,7 @@ function MultiImageControl({
     onChange(control.id, next);
   };
   return (
-    <Field label={control.label}>
+    <Field control={control} edit={edit} grip={grip}>
       <div className="flex flex-col gap-2">
         {images.map((src, i) => (
           <div key={i} className="flex items-center gap-1">
@@ -508,60 +649,39 @@ function ControlRow({
   control,
   values,
   onChange,
+  edit,
+  grip,
 }: {
   control: ResolvedControl;
   values: ControlValues;
   onChange: (id: string, value: unknown) => void;
+  edit?: PanelEditOps;
+  grip?: ReactNode;
 }) {
+  const common = { values, onChange, edit, grip };
   switch (control.kind) {
     case "slider":
-      return (
-        <SliderControl control={control} values={values} onChange={onChange} />
-      );
+      return <SliderControl control={control} {...common} />;
     case "toggle":
-      return (
-        <ToggleControl control={control} values={values} onChange={onChange} />
-      );
+      return <ToggleControl control={control} {...common} />;
     case "color":
-      return (
-        <ColorControl control={control} values={values} onChange={onChange} />
-      );
+      return <ColorControl control={control} {...common} />;
     case "text":
-      return (
-        <TextControl control={control} values={values} onChange={onChange} />
-      );
+      return <TextControl control={control} {...common} />;
     case "select":
-      return (
-        <SelectControl control={control} values={values} onChange={onChange} />
-      );
+      return <SelectControl control={control} {...common} />;
     case "fill":
-      return (
-        <FillControl control={control} values={values} onChange={onChange} />
-      );
+      return <FillControl control={control} {...common} />;
     case "image":
-      return (
-        <ImageControl control={control} values={values} onChange={onChange} />
-      );
+      return <ImageControl control={control} {...common} />;
     case "font":
-      return (
-        <FontControl control={control} values={values} onChange={onChange} />
-      );
+      return <FontControl control={control} {...common} />;
     case "seed":
-      return (
-        <SeedControl control={control} values={values} onChange={onChange} />
-      );
+      return <SeedControl control={control} {...common} />;
     case "action":
-      return (
-        <ActionControl control={control} values={values} onChange={onChange} />
-      );
+      return <ActionControl control={control} {...common} />;
     case "multiImage":
-      return (
-        <MultiImageControl
-          control={control}
-          values={values}
-          onChange={onChange}
-        />
-      );
+      return <MultiImageControl control={control} {...common} />;
   }
 }
 
@@ -569,31 +689,150 @@ export function ControlPanel({
   controls,
   values,
   onChange,
+  edit,
   className,
 }: {
-  controls: Record<string, ControlMeta>;
+  controls: ControlDescriptor[];
   values: ControlValues;
   onChange: (id: string, value: unknown) => void;
+  edit?: PanelEditOps;
   className?: string;
 }) {
-  // Panel structure comes from the Manifest seam: sections in first-appearance
-  // order; grouping is panel metadata only — `values` stays flat.
-  const sections = controlSections(controls);
+  // Drag-reorder preview: while a grip is held, the dragged row translates
+  // with the pointer (grab-point preserved) while the other rows live-reorder
+  // beneath it; the drop commits through edit.onMove. `orderRef` mirrors the
+  // state for the window listeners, which close over drag start.
+  const [orderIds, setOrderIds] = useState<string[] | null>(null);
+  const orderRef = useRef<string[] | null>(null);
+  const dragIdRef = useRef<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const grabRef = useRef<{ y: number; top: number } | null>(null);
+  const [dragOffset, setDragOffset] = useState<number | null>(null);
+  // The transform last applied to the dragged row: getBoundingClientRect
+  // reads the transformed box, so the row's layout top must be recovered
+  // through it.
+  const appliedRef = useRef(0);
+  const rowRefs = useRef(new Map<string, HTMLElement>());
 
-  const renderRow = (control: ResolvedControl) => (
-    <ControlRow
-      key={control.id}
-      control={control}
-      values={values}
-      onChange={onChange}
-    />
-  );
+  const active = useMemo(() => {
+    if (!orderIds) return controls;
+    const byId = new Map(controls.map((c) => [c.id, c] as const));
+    return orderIds
+      .map((id) => byId.get(id))
+      .filter((c): c is ControlDescriptor => c !== undefined);
+  }, [controls, orderIds]);
+
+  const beginDrag = (id: string) => (e: React.PointerEvent) => {
+    if (!edit) return;
+    e.preventDefault();
+    const top = rowRefs.current.get(id)?.getBoundingClientRect().top ?? 0;
+    dragIdRef.current = id;
+    grabRef.current = { y: e.clientY, top };
+    appliedRef.current = 0;
+    setDragId(id);
+    setDragOffset(0);
+    const start = controls.map((c) => c.id);
+    orderRef.current = start;
+    setOrderIds(start);
+
+    const onMove = (ev: PointerEvent) => {
+      const order = orderRef.current;
+      const drag = dragIdRef.current;
+      const grab = grabRef.current;
+      if (!order || !drag || !grab) return;
+      // The row must sit with its grab point under the pointer. Its layout
+      // top moves as the reorder preview shifts it, so the transform is
+      // recomputed from the current (un-transformed) layout position.
+      const grabWithin = grab.y - grab.top;
+      const rect = rowRefs.current.get(drag)?.getBoundingClientRect();
+      const layoutTop = rect ? rect.top - appliedRef.current : grab.top;
+      const offset = ev.clientY - grabWithin - layoutTop;
+      appliedRef.current = offset;
+      setDragOffset(offset);
+      // Insertion point: how many other rows' midlines the pointer passed.
+      const others = order.filter((c) => c !== drag);
+      let target = 0;
+      for (const other of others) {
+        const otherRect = rowRefs.current.get(other)?.getBoundingClientRect();
+        if (otherRect && otherRect.top + otherRect.height / 2 <= ev.clientY) {
+          target += 1;
+        }
+      }
+      const next = [...others.slice(0, target), drag, ...others.slice(target)];
+      if (next.some((v, i) => v !== order[i])) {
+        orderRef.current = next;
+        setOrderIds(next);
+      }
+    };
+    const onEnd = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      const order = orderRef.current;
+      const drag = dragIdRef.current;
+      if (order && drag) {
+        const toIndex = order.indexOf(drag);
+        if (toIndex !== controls.findIndex((c) => c.id === drag)) {
+          edit.onMove(drag, toIndex);
+        }
+      }
+      dragIdRef.current = null;
+      grabRef.current = null;
+      orderRef.current = null;
+      setDragId(null);
+      setDragOffset(null);
+      setOrderIds(null);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  };
+
+  // Panel structure comes from the Manifest seam: sections in first-appearance
+  // order; grouping is panel metadata only — `values` stays flat. The normal
+  // panel hides hidden Controls; edit mode shows them in place at their
+  // Manifest position (dimmed), so the panel order the drag edits is the one
+  // array order.
+  const visible = edit ? active : active.filter((c) => !c.hidden);
+  const sections = controlSections(visible);
+
+  const renderRow = (control: ResolvedControl) => {
+    return (
+      <div
+        key={control.id}
+        data-control-id={control.id}
+        ref={(el) => {
+          if (el) rowRefs.current.set(control.id, el);
+          else rowRefs.current.delete(control.id);
+        }}
+        style={
+          dragId === control.id && dragOffset !== null
+            ? { transform: `translateY(${dragOffset}px)` }
+            : undefined
+        }
+        className={cn(
+          "flex flex-col gap-1",
+          edit && control.hidden && "opacity-50",
+          dragId === control.id &&
+            "relative z-10 rounded-md bg-background opacity-95 shadow-lg",
+        )}
+      >
+        <ControlRow
+          control={control}
+          values={values}
+          onChange={onChange}
+          edit={edit}
+          grip={edit && <GripHandle onPointerDown={beginDrag(control.id)} />}
+        />
+      </div>
+    );
+  };
 
   return (
     <ScrollArea className={className}>
       {/* The viewport's table layout sizes to the widest child; pin each
           content block to the pane budget so rows cannot stretch past it. */}
-      <div className="flex flex-col">
+      <div className={cn("flex flex-col", dragId && "select-none")}>
         {sections.length <= 1 ? (
           <div className="box-border flex w-[var(--panel-w)] flex-col gap-4 p-4">
             {sections[0]?.controls.map(renderRow)}

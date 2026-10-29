@@ -1,0 +1,5 @@
+{
+  "controls": [
+    { "id": "speed", "type": "slider", "min": 0, "max": 5, "default": 1, "label": "Speed", "section": "   " }
+  ]
+}

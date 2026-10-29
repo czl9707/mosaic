@@ -3,12 +3,15 @@ import { toast } from "sonner";
 import { CanvasPane } from "./components/layout/canvas-pane";
 import { ControlSidebar } from "./components/layout/control-sidebar";
 import type { RuleId } from "mosaic/validate";
+import type { ParsedManifest } from "mosaic/manifest-schema";
+import { valuesSchemaOf } from "mosaic/values-schema";
 import type { ControlValues, LoadedTool } from "mosaic/tool-loading";
 
 export type { ControlValues, LoadedTool } from "mosaic/tool-loading";
 
-/** A LoadedTool as the Studio shows it: with the folder path for the sidebar. */
-export type StudioTool = LoadedTool & { path: string };
+/** A LoadedTool as the Studio shows it: with the folder path for the sidebar
+ * and the parsed Manifest the panel edits rewrite. */
+export type StudioTool = LoadedTool & { path: string; manifest: ParsedManifest };
 
 // R4 (invalid default) still lets the Tool run — a warning. Every other
 // rule breaks the Tool — an error (docs/studio.md §5).
@@ -16,18 +19,36 @@ const WARNING_RULES = new Set<RuleId>(["R4"]);
 const WARNING_TOAST_MS = 5000;
 
 function initialValues(controls: LoadedTool["controls"]): ControlValues {
-  return Object.fromEntries(Object.entries(controls).map(([id, meta]) => [id, meta.default]));
+  return Object.fromEntries(controls.map((descriptor) => [descriptor.id, descriptor.default]));
 }
 
-export function Studio({ tools, tool }: { tools: StudioTool[]; tool: LoadedTool | undefined }) {
+export function Studio({ tools, tool }: { tools: StudioTool[]; tool: StudioTool | undefined }) {
   const [valuesByName, setValuesByName] = useState<Record<string, ControlValues>>(() =>
     Object.fromEntries(tools.map((t) => [t.name, initialValues(t.controls)])),
   );
   // Render throws captured by the §4 boundary, keyed by Tool name.
   const [renderErrors, setRenderErrors] = useState<Record<string, string>>({});
 
-  // Re-validating an edited Tool must not reset Control values.
+  // Re-validating an edited Tool must not reset Control values. Each newly
+  // loaded value set parses through the value schema (docs/contract.md §4) —
+  // the Studio's runtime drift net over Manifest↔code drift. A failing slot
+  // warns (R4 semantics: the Tool still runs on the raw default) instead of
+  // silently feeding the render a wrong-typed value.
   useEffect(() => {
+    for (const t of tools) {
+      const check = valuesSchemaOf(t.manifest).safeParse(initialValues(t.controls));
+      if (check.success) {
+        toast.dismiss(`values:${t.name}`);
+        continue;
+      }
+      toast.warning(`Control values do not fit the Manifest: ${t.displayName}`, {
+        id: `values:${t.name}`,
+        duration: WARNING_TOAST_MS,
+        description: check.error.issues
+          .map((issue) => `${issue.path}: ${issue.message}`)
+          .join("\n"),
+      });
+    }
     setValuesByName((prev) => {
       if (tools.every((t) => t.name in prev)) return prev;
       const next = { ...prev };

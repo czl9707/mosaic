@@ -1,4 +1,6 @@
 import type { ToolSource } from "mosaic/tool";
+import { parseManifest } from "mosaic/manifest-schema";
+import { manifestFindings } from "mosaic/validate";
 import { loadTool } from "mosaic/tool-loading";
 import type { ToolGroup } from "virtual:mosaic-tools";
 import type { StudioTool } from "../studio";
@@ -20,31 +22,57 @@ export interface ToolLoader {
   reload(file: string): Promise<StudioTool | null>;
 }
 
+// A missing manifest.json is R2 data (docs/contract.md §7), never a crash:
+// undefined hands loadTool exactly that case.
+async function manifestFromUrl(url: string): Promise<unknown> {
+  const busted = `${url}?t=${Date.now()}`;
+  const res = await fetch(busted);
+  if (!res.ok) return undefined;
+  return JSON.parse(await res.text());
+}
+
 export function createToolLoader(
   toolsRoot: string,
-  // Dependency seam for tests; the browser adapter in the app.
+  // Dependency seams for tests; the browser adapters in the app.
   toolSourceFor: (url: string) => Promise<ToolSource> = toolSourceFromUrl,
+  manifestFor: (url: string) => Promise<unknown> = manifestFromUrl,
 ): ToolLoader {
   let entries: { name: string; root: string; url: string }[] = [];
 
   const toolUrl = (root: string, name: string) => `/@fs${root}/${name}/tool.ts`;
+  const manifestUrl = (root: string, name: string) => `/@fs${root}/${name}/manifest.json`;
 
   // Contract §7 containment has two layers: loadTool contains everything
-  // from the ToolSource on (module-level breakage is R1/R3 findings); the
+  // from the ToolSource on (module-level breakage is R1/R2 findings); the
   // adapter seam (fetch, import) is contained here the same way.
   async function loadContained(entry: { name: string; root: string; url: string }): Promise<StudioTool> {
     const path = `${entry.root}/${entry.name}`;
+    const manifestData = await manifestFor(manifestUrl(entry.root, entry.name)).catch(() => undefined);
     try {
-      return { path, ...(await loadTool(entry.name, await toolSourceFor(entry.url))) };
+      const loaded = await loadTool(entry.name, await toolSourceFor(entry.url), manifestData);
+      // The Studio's panel edits rewrite the whole manifest.json, so the
+      // parsed Manifest travels with the Tool: edits start from what loaded.
+      const parsed = parseManifest(manifestData);
+      return {
+        path,
+        manifest: parsed.ok ? parsed.manifest : { controls: [] },
+        ...loaded,
+      };
     } catch (err) {
+      // The Manifest is judged as data even at the adapter seam
+      // (docs/contract.md §6).
       return {
         name: entry.name,
         displayName: entry.name,
         path,
-        findings: [{ rule: "R1", message: `tool.ts failed to load: ${String(err)}` }],
+        findings: [
+          { rule: "R1", message: `tool.ts failed to load: ${String(err)}` },
+          ...manifestFindings(manifestData),
+        ],
         // Same default as loadTool's own R1 path (docs/contract.md §2).
         kind: "motion",
-        controls: {},
+        controls: [],
+        manifest: { controls: [] },
       };
     }
   }

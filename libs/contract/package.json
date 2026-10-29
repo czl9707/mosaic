@@ -2,13 +2,15 @@
   "name": "mosaic",
   "version": "0.1.0",
   "private": true,
-  "description": "Mosaic studio: Tool Contract, Control helpers, and the validate core",
+  "description": "Mosaic studio: Tool Contract, Manifest schemas, panel edits, and the validate core",
   "type": "module",
   "exports": {
     "./tool": "./dist/tool.js",
-    "./tool-registry": "./dist/tool-registry.js",
     "./validate": "./dist/validate.js",
-    "./tool-loading": "./dist/tool-loading.js"
+    "./tool-loading": "./dist/tool-loading.js",
+    "./manifest-schema": "./dist/manifest-schema.js",
+    "./manifest-edit": "./dist/manifest-edit.js",
+    "./values-schema": "./dist/values-schema.js"
   },
   "files": [
     "dist"

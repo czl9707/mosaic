@@ -19,9 +19,11 @@
     "paths": {
       "@/*": ["../../libs/ui/src/*"],
       "mosaic/tool": ["../../libs/contract/src/tool.ts"],
-      "mosaic/tool-registry": ["../../libs/contract/src/tool-registry.ts"],
       "mosaic/validate": ["../../libs/contract/src/validate.ts"],
-      "mosaic/tool-loading": ["../../libs/contract/src/tool-loading.ts"]
+      "mosaic/tool-loading": ["../../libs/contract/src/tool-loading.ts"],
+      "mosaic/manifest-schema": ["../../libs/contract/src/manifest-schema.ts"],
+      "mosaic/manifest-edit": ["../../libs/contract/src/manifest-edit.ts"],
+      "mosaic/values-schema": ["../../libs/contract/src/values-schema.ts"]
     }
   },
   "include": ["src", "scripts", "test", "vite.config.ts"]

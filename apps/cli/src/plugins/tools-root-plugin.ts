@@ -5,9 +5,13 @@
  * identically.
  */
 
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, join } from "node:path";
 import type { ViteDevServer } from "vite";
+import { ManifestWriteError, writeManifest } from "../helper/manifest-write.ts";
 import { DISCOVERY_MODULE } from "../helper/tool-discovery.ts";
+
+export const MANIFEST_ROUTE = "/mosaic/manifest";
 
 export const VIRTUAL_TOOLS = "virtual:mosaic-tools";
 
@@ -17,6 +21,53 @@ function isUnder(file: string, root: string): boolean {
 
 function isToolEntry(file: string, toolsRoot: string): boolean {
   return basename(file) === "tool.ts" && dirname(dirname(file)) === toolsRoot;
+}
+
+// The one write-back route the Studio has: POST /mosaic/manifest?tool=<name>
+// with the Manifest JSON as the body. Writes are confined to a Tool
+// directory under the opened root (manifest-write.ts answers 400/404).
+function mountManifestRoute(dev: ViteDevServer, toolsRoot: string): void {
+  const respond = (res: ServerResponse, status: number, body: unknown): void => {
+    res.statusCode = status;
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(body));
+  };
+  // connect strips the route prefix from req.url; the query string survives.
+  dev.middlewares.use(MANIFEST_ROUTE, (req: IncomingMessage, res: ServerResponse) => {
+    if (req.method !== "POST") {
+      respond(res, 405, { error: `mosaic studio: ${MANIFEST_ROUTE} answers POST only` });
+      return;
+    }
+    const toolName = new URL(req.url ?? "/", "http://local").searchParams.get("tool");
+    if (toolName === null || toolName === "") {
+      respond(res, 400, { error: "mosaic studio: missing ?tool=<name> query parameter" });
+      return;
+    }
+    void (async () => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      let manifest: unknown;
+      try {
+        manifest = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } catch (err) {
+        respond(res, 400, { error: `mosaic studio: request body is not JSON: ${String(err)}` });
+        return;
+      }
+      try {
+        const path = await writeManifest(toolsRoot, toolName, manifest);
+        respond(res, 200, { path });
+      } catch (err) {
+        if (err instanceof ManifestWriteError) {
+          respond(res, err.status, { error: err.message });
+          return;
+        }
+        throw err;
+      }
+    })().catch((err) => {
+      // Fail fast, but a crashed handler must still answer the client.
+      respond(res, 500, { error: `mosaic studio: writing the manifest failed: ${String(err)}` });
+    });
+  });
 }
 
 export function toolsRootPlugin(toolsRoots: readonly string[]) {
@@ -58,6 +109,7 @@ export function toolsRootPlugin(toolsRoots: readonly string[]) {
       return null;
     },
     async configureServer(dev: ViteDevServer) {
+      mountManifestRoute(dev, primaryRoot);
       // Only the opened root is watched; Tools in other roots load at
       // startup and refresh on the next `studio` run.
       await dev.watcher.add(primaryRoot);

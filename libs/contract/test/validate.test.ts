@@ -1,8 +1,7 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
-import { action, multiImage, slider } from "mosaic/tool-registry";
 import type { ToolModule } from "mosaic/tool";
 import { toolSourceFromFile } from "./helpers/node-tool-source.js";
 import { validateTool, type ValidationFinding } from "../src/validate.js";
@@ -15,47 +14,45 @@ function rules(findings: ValidationFinding[]): string[] {
 
 const validateFixture = async (name: string) => {
   const tool = await toolSourceFromFile(join(fixturesDir, name, "tool.ts"));
-  return validateTool(tool.source, (await tool.loadModule()) as ToolModule);
+  const manifestData = JSON.parse(await readFile(join(fixturesDir, name, "manifest.json"), "utf8"));
+  return validateTool(tool.source, (await tool.loadModule()) as ToolModule, manifestData);
 };
+
+const validate = (source: string, manifestData: unknown) =>
+  validateTool(source, { default: () => {} }, manifestData);
 
 describe("validateTool", () => {
   it("accepts a valid Tool with every rule silent", async () => {
     expect(await validateFixture("valid-tool")).toEqual([]);
   });
 
-  it("reports a bare zod property as R2, naming the control", async () => {
-    const errors = await validateFixture("broken-r2-bare");
-    const r2 = errors.find((e) => e.rule === "R2");
-    expect(r2?.control).toBe("n");
-    expect(r2?.message).toMatch(/Mosaic control helper/);
-  });
-
-  it("accepts a Manifest built by a second zod instance — the shape duck check, not instanceof", async () => {
-    const prop = slider({ min: 0, max: 5 }, { default: 1, label: "Speed", section: "Motion" });
-    const errors = validateTool(
-      'export default function render(a) { void a.values.speed; void a.values["speed"]; }',
-      // Stands in for a zod object the validator's own zod copy never
-      // constructed: only .shape and the Symbol.for metadata cross over.
-      { controls: { shape: { speed: prop } }, default: () => {} },
-    );
-    expect(errors).toEqual([]);
-  });
-
-  it("reports a non-schema controls export as R2", async () => {
-    const errors = await validateFixture("broken-r2-not-schema");
+  it("reports an unparsable Manifest as R2 and skips the id-derived rules", async () => {
+    const errors = await validateFixture("broken-r2-manifest");
     expect(rules(errors)).toEqual(["R2"]);
+    expect(errors[0]?.message).toMatch(/manifest\.json/);
+    expect(errors[0]?.message).toMatch(/controls\.0/);
   });
 
-  it("reports a Control whose metadata lacks a section as R2", async () => {
+  it("reports a whitespace-only section as R2", async () => {
     const errors = await validateFixture("broken-r2-section");
     expect(rules(errors)).toEqual(["R2"]);
-    expect(errors[0]?.control).toBe("speed");
-    expect(errors[0]?.message).toMatch(/non-empty section/);
+    expect(errors[0]?.message).toMatch(/section/);
   });
 
-  it("reports a non-function default export as R3", async () => {
+  it("reports a stale controls export as R2 with the migration pointer", async () => {
+    const errors = await validateFixture("broken-r2-stale-controls");
+    expect(rules(errors)).toEqual(["R2"]);
+    expect(errors[0]?.message).toMatch(/Manifest moved to manifest\.json/);
+    expect(errors[0]?.message).toMatch(/delete the controls export/);
+  });
+
+  it("reports a missing Manifest as R2", () => {
+    const errors = validate("export default () => {};", undefined);
+    expect(rules(errors)).toEqual(["R2"]);
+  });
+
+  it("reports a non-function default export as R3, and the unwired Control as R5", async () => {
     const errors = await validateFixture("broken-r3");
-    // With no render at all, the declared Control is also unwired (R5).
     expect(rules(errors)).toEqual(["R3", "R5"]);
   });
 
@@ -67,23 +64,12 @@ describe("validateTool", () => {
     expect(errors[1]?.control).toBe("ink");
   });
 
-  it("accepts action and multiImage controls as helper-declared Manifest entries", () => {
-    const controls = z.object({
-      press: action(undefined, { default: 0, label: "Press", section: "Input" }),
-      gallery: multiImage({ max: 2 }, { default: [], label: "Gallery", section: "Image" }),
-    });
-    const errors = validateTool(
-      'export default function render(a) { void a.values.press; void a.values["press"]; void a.values.gallery; void a.values["gallery"]; }',
-      { controls, default: () => {} },
-    );
-    expect(errors).toEqual([]);
-  });
-
   it("reports an action default other than 0 as R4 — a press count starts at zero", async () => {
     const errors = await validateFixture("broken-r4-action");
     expect(rules(errors)).toEqual(["R4"]);
     expect(errors[0]?.control).toBe("press");
     expect(errors[0]?.message).toMatch(/default 5/);
+    expect(errors[0]?.message).toMatch(/starts at 0/);
   });
 
   it("reports a multiImage default beyond max or with non-data-URL entries as R4", async () => {
@@ -93,6 +79,19 @@ describe("validateTool", () => {
     expect(errors[0]?.message).toMatch(/at most 1 images/);
     expect(errors[1]?.control).toBe("logo");
     expect(errors[1]?.message).toMatch(/data URL/);
+  });
+
+  it("accepts action and multiImage defaults that satisfy their Control type", () => {
+    const errors = validate(
+      'export default (args) => { void args.values.press; void args.values["press"]; void args.values.gallery; void args.values["gallery"]; }',
+      {
+        controls: [
+          { id: "press", type: "action", default: 0, label: "Press", section: "Input" },
+          { id: "gallery", type: "multiImage", max: 2, default: [], label: "Gallery", section: "Image" },
+        ],
+      },
+    );
+    expect(errors).toEqual([]);
   });
 
   it("reports a declared-but-unreferenced control as R5", async () => {
@@ -108,11 +107,11 @@ describe("validateTool", () => {
     expect(errors[1]?.message).toMatch(/Date\.now/);
   });
 
-  it("reports banned identifiers found in source text alone, without a module", () => {
+  it("reports banned identifiers found in source text alone, without a module or Manifest", () => {
     const errors = validateTool(
       "const t = performance.now(); export default () => t;",
-      // A module with neither export — R2 and R3 fire alongside R6.
       {},
+      undefined,
     );
     expect(rules(errors)).toEqual(["R2", "R3", "R6"]);
   });
@@ -121,13 +120,15 @@ describe("validateTool", () => {
     const errors = await validateFixture("broken-r7-ids");
     const r7 = errors.find((e) => e.rule === "R7");
     expect(r7?.control).toBe("2fast");
+    expect(r7?.message).toMatch(/not a valid JavaScript identifier/);
   });
 
   it("rejects a reserved word as a control id", () => {
-    const controls = z.object({
-      class: slider({ min: 0, max: 5 }, { default: 1, label: "Class", section: "Grid" }),
+    const errors = validate("", {
+      controls: [
+        { id: "class", type: "slider", min: 0, max: 5, default: 1, label: "Class", section: "Grid" },
+      ],
     });
-    const errors = validateTool("", { controls, default: () => {} });
     const r7 = errors.find((e) => e.rule === "R7");
     expect(r7?.control).toBe("class");
     expect(r7?.message).toMatch(/reserved word/);

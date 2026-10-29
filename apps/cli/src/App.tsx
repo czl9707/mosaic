@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { RouterProvider, createBrowserRouter } from "react-router";
 import { Studio, type StudioTool } from "./studio";
 import { ToolsIndex } from "./tools-index";
 import { StudioShell } from "./components/layout/studio-shell";
@@ -17,6 +17,38 @@ function upsertByName(prev: StudioTool[], tool: StudioTool): StudioTool[] {
   next[i] = tool;
   return next;
 }
+
+// Live discovery state for the route elements: the router and its routes are
+// created once at module scope, so changing tools flows through context.
+const StudioCtx = createContext<{ tools: StudioTool[]; toolsRoot: string }>({
+  tools: [],
+  toolsRoot,
+});
+
+function IndexPage() {
+  const { tools, toolsRoot: root } = useContext(StudioCtx);
+  return (
+    <StudioShell tools={tools} toolsRoot={root}>
+      {() => <ToolsIndex />}
+    </StudioShell>
+  );
+}
+
+function ToolPage() {
+  const { tools, toolsRoot: root } = useContext(StudioCtx);
+  return (
+    <StudioShell tools={tools} toolsRoot={root}>
+      {(tool) => <Studio tools={tools} tool={tool} />}
+    </StudioShell>
+  );
+}
+
+// A data router: the Control panel's edit blocker (react-router useBlocker)
+// only runs under one.
+const router = createBrowserRouter([
+  { path: "/", element: <IndexPage /> },
+  { path: "/tools/:toolName", element: <ToolPage /> },
+]);
 
 /**
  * App-level orchestration: all live reload goes through ?t= re-imports, so
@@ -58,30 +90,13 @@ export function App() {
   }, [loader]);
 
   return (
-    <BrowserRouter>
+    <StudioCtx.Provider value={{ tools, toolsRoot }}>
       <ThemeProvider defaultTheme="system">
         <TooltipProvider delayDuration={200}>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <StudioShell tools={tools} toolsRoot={toolsRoot}>
-                  {() => <ToolsIndex />}
-                </StudioShell>
-              }
-            />
-            <Route
-              path="/tools/:toolName"
-              element={
-                <StudioShell tools={tools} toolsRoot={toolsRoot}>
-                  {(tool) => <Studio tools={tools} tool={tool} />}
-                </StudioShell>
-              }
-            />
-          </Routes>
+          <RouterProvider router={router} />
           <Toaster position="bottom-center" />
         </TooltipProvider>
       </ThemeProvider>
-    </BrowserRouter>
+    </StudioCtx.Provider>
   );
 }

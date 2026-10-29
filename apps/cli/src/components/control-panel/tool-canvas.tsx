@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { RenderArgs } from "mosaic/tool";
-import seedrandom from "seedrandom";
+import { seedStreamOf } from "mosaic/values-schema";
 import { rafLoopSource, startRenderLoop, type RenderLoopError } from "../../helper/render-loop";
 import type { LoadedTool, ControlValues } from "mosaic/tool-loading";
 
@@ -58,12 +58,13 @@ export function ToolCanvas({ tool, values, paused, onError, className }: {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.restore();
       // Each seed Control's slot becomes its own random stream, seeded by the
-      // stored number (Contract §5) — found by helper type, never by id. The
-      // stored values stay plain; this per-frame view is what the Tool sees.
+      // stored number (Contract §5) — found by descriptor type, never by id.
+      // The stored values stay plain; this per-frame view is what the Tool sees.
       const values = { ...stateRef.current.values };
-      for (const [id, meta] of Object.entries(tool.controls)) {
-        if (meta.type === "seed" && typeof values[id] === "number") {
-          values[id] = seedrandom(String(values[id]));
+      for (const descriptor of tool.controls) {
+        const stored = values[descriptor.id];
+        if (descriptor.type === "seed" && typeof stored === "number") {
+          values[descriptor.id] = seedStreamOf(stored);
         }
       }
       const clock = clockRef.current;

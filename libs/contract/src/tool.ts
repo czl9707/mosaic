@@ -1,8 +1,9 @@
 /**
  * The Contract's interfaces (docs/contract.md): what a Tool's module is
- * shaped like, and what one Control is. Types only — the authoring helpers
- * live in mosaic/tool-registry, validation in mosaic/validate, and loading
- * in mosaic/tool-loading.
+ * shaped like, and what one Control is. Types only — the Manifest's
+ * meta-schema lives in mosaic/manifest-schema, panel edit operations in
+ * mosaic/manifest-edit, validation in mosaic/validate, and loading in
+ * mosaic/tool-loading.
  */
 
 /** The kinds of Control a panel knows how to render. */
@@ -19,36 +20,133 @@ export type ControlType =
   | "action"
   | "multiImage";
 
-/** What the registry stamps onto every declared Control; what validate (R2)
- * and the panel read the Manifest through. */
-export interface ControlMeta {
-  type: ControlType;
-  typeOptions: Record<string, unknown>;
-  default: unknown;
-  label: string;
-  /** Panel order is first appearance. */
-  section: string;
-  /** Not user-editable: pinned to default, omitted from the panel. */
-  hidden?: boolean;
-}
-
-export interface CommonOptions<T> {
-  default: T;
-  label: string;
-  section: string;
-  /** Not user-editable: pinned to default, omitted from the panel. */
-  hidden?: boolean;
-}
-
-/** `image` is the one helper whose `default` may be omitted (none), per §4. */
-export type ImageCommonOptions = Omit<CommonOptions<string>, "default"> & { default?: string };
-
-export type MultiImageCommonOptions = CommonOptions<string[]>;
-
 /** A Fill Control's value: a solid color or an image data URL. */
 export type Fill =
   | { kind: "color"; value: string }
   | { kind: "image"; value: string };
+
+/** One Control as a Manifest data file (manifest.json) declares it: the
+ * descriptor shape parseManifest reads. Array order is panel order.
+ * Type options sit flat on the descriptor, not nested. */
+export interface SliderDescriptor {
+  id: string;
+  type: "slider";
+  min: number;
+  max: number;
+  step?: number;
+  default: number;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface ToggleDescriptor {
+  id: string;
+  type: "toggle";
+  default: boolean;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface ColorDescriptor {
+  id: string;
+  type: "color";
+  default: string;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface TextDescriptor {
+  id: string;
+  type: "text";
+  multiline?: boolean;
+  default: string;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface SelectDescriptor {
+  id: string;
+  type: "select";
+  options: string[];
+  widget?: "segmented" | "dropdown";
+  default: string;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface FillDescriptor {
+  id: string;
+  type: "fill";
+  default: Fill;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+/** `image` is the one descriptor whose `default` may be omitted (none), per §4. */
+export interface ImageDescriptor {
+  id: string;
+  type: "image";
+  default?: string;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface FontDescriptor {
+  id: string;
+  type: "font";
+  default: string;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface SeedDescriptor {
+  id: string;
+  type: "seed";
+  default: number;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface ActionDescriptor {
+  id: string;
+  type: "action";
+  default: number;
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export interface MultiImageDescriptor {
+  id: string;
+  type: "multiImage";
+  max?: number;
+  default: string[];
+  label: string;
+  section: string;
+  hidden?: boolean;
+}
+
+export type ControlDescriptor =
+  | SliderDescriptor
+  | ToggleDescriptor
+  | ColorDescriptor
+  | TextDescriptor
+  | SelectDescriptor
+  | FillDescriptor
+  | ImageDescriptor
+  | FontDescriptor
+  | SeedDescriptor
+  | ActionDescriptor
+  | MultiImageDescriptor;
 
 /** Everything a Tool's render entry receives to draw one frame. Randomness
  * arrives only through `seed` Control slots in `values` (docs/contract.md §5). */
@@ -61,14 +159,14 @@ export interface RenderArgs<Values = any> {
   values: Values;
 }
 
-/** The shape a Tool's `tool.ts` module must have (docs/contract.md §2):
- * exactly two contract exports — the Manifest and the render entry — plus
- * the optionals `kind` and `name`. All optional here: a module missing the
- * contract exports is exactly what validate reports. */
+/** The shape a Tool's `tool.ts` module must have (docs/contract.md §2): the
+ * render entry as the default export. `controls` is legacy surface — the
+ * Manifest moved to manifest.json, and a module still exporting it is an R2
+ * finding. All optional here: a module missing the render entry is exactly
+ * what validate reports. */
 export interface ToolModule {
   controls?: unknown;
   default?: unknown;
-  name?: unknown;
 }
 
 /** How a Tool's source text and evaluated module are obtained. The seam
