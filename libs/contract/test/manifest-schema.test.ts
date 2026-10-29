@@ -37,15 +37,16 @@ describe("parseManifest", () => {
     expect(notArray.ok).toBe(false);
   });
 
-  it("does not judge name or kind: absent — or anything else — is the host's fallback (docs/contract.md §2)", () => {
-    for (const shape of [
-      { controls: [] },
-      { controls: [], name: 42, kind: "interactive" },
-      { controls: [], name: "", kind: null },
-    ]) {
-      const result = parseManifest(shape);
-      expect(result.ok).toBe(true);
-    }
+  it("normalizes name and kind to the ParsedManifest type — anything else is absent, a usable string is trimmed", () => {
+    const garbage = parseManifest({ controls: [], name: 42, kind: "interactive" });
+    expect(garbage).toEqual({ ok: true, manifest: { controls: [] } });
+
+    const blank = parseManifest({ controls: [], name: "   ", kind: null });
+    expect(blank).toEqual({ ok: true, manifest: { controls: [] } });
+
+    const padded = parseManifest({ controls: [], name: "  Padded  ", kind: "motion" });
+    expect(padded.ok && padded.manifest.name).toBe("Padded");
+    expect(padded.ok && padded.manifest.kind).toBe("motion");
   });
 
   it("accepts one Control of every type on structure alone, without judging default values", () => {

@@ -32,7 +32,7 @@ Status: slice-one spec, resolved in [5-viewer-build](../.wayfinder/tickets/5-vie
 
 ## 5. Validate in the Studio
 
-- A **browser adapter** (fetch the source text + dynamic import) feeds the existing validate core unchanged — `ToolSource` already isolates the environment.
+- A **browser adapter** (import the raw source text + the transpiled module under one cache-bust) feeds the existing validate core unchanged — `ToolSource` already isolates the environment: one `load()` returns text and module from the same file version, all adapter IO inside it, so a failure surfaces as validate's R1.
 - Findings run **on Tool load and on every file change** — `tool.ts` and `manifest.json` alike, so a panel edit re-validates what it wrote. Control-value edits never re-validate — they cannot affect the schema.
 - Findings are **advisory**: a Tool renders whenever its module loads, findings or not. The selected Tool's findings surface as a **toast** over the canvas — R4 (invalid default) is a warning, auto-dismissed after a few seconds; every other rule is an error and stays until the next validation run clears it. A Tool whose `tool.ts` failed to load has no render: the canvas shows a static overlay instead. A throw at render time hits §4's boundary (same overlay behavior).
 

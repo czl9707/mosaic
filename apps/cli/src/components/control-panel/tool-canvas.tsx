@@ -61,7 +61,7 @@ export function ToolCanvas({ tool, values, paused, onError, className }: {
       // stored number (Contract §5) — found by descriptor type, never by id.
       // The stored values stay plain; this per-frame view is what the Tool sees.
       const values = { ...stateRef.current.values };
-      for (const descriptor of tool.controls) {
+      for (const descriptor of tool.manifest.controls) {
         const stored = values[descriptor.id];
         if (descriptor.type === "seed" && typeof stored === "number") {
           values[descriptor.id] = seedStreamOf(stored);

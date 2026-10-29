@@ -10,30 +10,12 @@
 import { z } from "zod";
 import seedrandom from "seedrandom";
 import { CURATED_FONTS } from "./manifest-schema.js";
-import type { ControlDescriptor, Fill } from "./tool.js";
+import type { ControlDescriptor } from "./tool.js";
 import type { ParsedManifest } from "./manifest-schema.js";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const FILL_COLOR_HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/;
 const DATA_URL = /^data:image\//;
-
-/** What one Control's value slot holds at runtime: plain and serializable,
- * except a seed Control's slot, which carries its random stream. */
-export type ControlValue<D extends ControlDescriptor = ControlDescriptor> = D extends {
-  type: "seed";
-}
-  ? () => number
-  : D extends { type: "toggle" }
-    ? boolean
-    : D extends { type: "fill" }
-      ? Fill
-      : D extends { type: "multiImage" }
-        ? string[]
-        : D extends { type: "image" }
-          ? string | undefined
-          : D extends { type: "slider" | "action" }
-            ? number
-            : string;
 
 function buildValueSchema(descriptor: ControlDescriptor): z.ZodType {
   switch (descriptor.type) {
@@ -98,9 +80,12 @@ export function seedStreamOf(n: number): () => number {
   return seedrandom(String(n));
 }
 
-/** The zod schema for ONE Control's value slot. */
-export function controlValueSchema<D extends ControlDescriptor>(descriptor: D): z.ZodType<ControlValue<D>> {
-  return buildValueSchema(descriptor) as z.ZodType<ControlValue<D>>;
+/** The zod schema for ONE Control's value slot. Slot types stay wide: a
+ * seed slot parses to its random stream, everything else to the value the
+ * descriptor's variant declares — precise per-slot typing is the
+ * hand-written Values interface's business (docs/contract.md §3). */
+export function controlValueSchema(descriptor: ControlDescriptor): z.ZodType {
+  return buildValueSchema(descriptor);
 }
 
 /** The zod schema over the whole value set, each slot keyed by Control id.

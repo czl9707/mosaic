@@ -169,10 +169,15 @@ export interface ToolModule {
   default?: unknown;
 }
 
-/** How a Tool's source text and evaluated module are obtained. The seam
- * every consumer of Tool code crosses; one adapter per environment
- * (docs/studio.md §2). */
-export interface ToolSource {
+/** One Tool load: the raw source text and the evaluated module, always from
+ * the same file version. The seam every consumer of Tool code crosses; one
+ * adapter per environment (docs/studio.md §2), all IO inside `load` so a
+ * failure surfaces as validate's R1, never at construction. */
+export interface ToolSourceLoad {
   source: string;
-  loadModule: () => Promise<Record<string, unknown>>;
+  mod: Record<string, unknown>;
+}
+
+export interface ToolSource {
+  load: () => Promise<ToolSourceLoad>;
 }

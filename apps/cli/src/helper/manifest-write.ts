@@ -8,6 +8,7 @@
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
+import { MANIFEST_FILENAME, parseManifest } from "mosaic/manifest-schema";
 
 export class ManifestWriteError extends Error {
   constructor(
@@ -41,7 +42,17 @@ export async function writeManifest(
   if (!existsSync(join(toolDir, "tool.ts"))) {
     throw new ManifestWriteError(404, `mosaic studio: no Tool directory "${toolName}" under "${root}"`);
   }
-  const manifestPath = join(toolDir, "manifest.json");
-  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  // The meta-schema is the one authority over what a manifest.json can be:
+  // a body it rejects never reaches disk, and what lands is the parsed
+  // (normalized) Manifest, so the file format stays idempotent.
+  const parsed = parseManifest(manifest);
+  if (!parsed.ok) {
+    const detail = parsed.issues
+      .map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
+      .join("; ");
+    throw new ManifestWriteError(400, `mosaic studio: manifest.json rejected: ${detail}`);
+  }
+  const manifestPath = join(toolDir, MANIFEST_FILENAME);
+  await writeFile(manifestPath, `${JSON.stringify(parsed.manifest, null, 2)}\n`, "utf8");
   return manifestPath;
 }

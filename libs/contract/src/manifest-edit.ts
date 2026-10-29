@@ -10,12 +10,16 @@ import type { ParsedManifest } from "./manifest-schema.js";
 import { controlValueSchema } from "./values-schema.js";
 
 export function renameControl(manifest: ParsedManifest, id: string, label: string): ParsedManifest {
+  // The meta-schema requires a non-empty label; the op holds the constraint,
+  // not the panel's blur handler. Stored trimmed, like the panel sends it.
+  const name = label.trim();
+  if (name.length === 0) throw new Error("renameControl: label must be non-empty");
   const known = manifest.controls.some((control) => control.id === id);
   if (!known) throw new Error(`renameControl: no Control "${id}" in the Manifest`);
   return {
     ...manifest,
     controls: manifest.controls.map((control) =>
-      control.id === id ? { ...control, label } : control,
+      control.id === id ? { ...control, label: name } : control,
     ),
   };
 }

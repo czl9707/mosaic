@@ -10,16 +10,15 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ToolSource } from "mosaic/tool";
 
-export async function toolSourceFromFile(toolPath: string): Promise<ToolSource> {
-  const source = await readFile(toolPath, "utf8");
-  const url = pathToFileURL(resolve(toolPath));
+export function toolSourceFromFile(toolPath: string): ToolSource {
   return {
-    source,
-    loadModule: async () => {
+    load: async () => {
+      const source = await readFile(toolPath, "utf8");
+      const url = pathToFileURL(resolve(toolPath));
       // Cache-buster: re-validating an edited Tool in one process must see
       // the new module, not a stale ESM cache entry.
       const bust = `?validate=${process.hrtime.bigint()}`;
-      return (await import(url.href + bust)) as Record<string, unknown>;
+      return { source, mod: (await import(url.href + bust)) as Record<string, unknown> };
     },
   };
 }

@@ -13,9 +13,9 @@ function rules(findings: ValidationFinding[]): string[] {
 }
 
 const validateFixture = async (name: string) => {
-  const tool = await toolSourceFromFile(join(fixturesDir, name, "tool.ts"));
+  const loaded = await toolSourceFromFile(join(fixturesDir, name, "tool.ts")).load();
   const manifestData = JSON.parse(await readFile(join(fixturesDir, name, "manifest.json"), "utf8"));
-  return validateTool(tool.source, (await tool.loadModule()) as ToolModule, manifestData);
+  return validateTool(loaded.source, loaded.mod as ToolModule, manifestData);
 };
 
 const validate = (source: string, manifestData: unknown) =>

@@ -1,15 +1,17 @@
 /** The `validate` command: check a Tool directory against the Contract. */
 
 import { readFile } from "node:fs/promises";
-import type { ToolModule } from "mosaic/tool";
-import { manifestFindings, validateTool, type ValidationFinding } from "mosaic/validate";
+import { basename } from "node:path";
+import { MANIFEST_FILENAME } from "mosaic/manifest-schema";
+import { loadTool } from "mosaic/tool-loading";
+import type { ValidationFinding } from "mosaic/validate";
 import { toolSourceFromFile } from "../src/helper/tool-source-file.ts";
 
 // An absent or unparseable manifest.json is R2 data (broken Tool, never a
-// crash) — undefined hands validateTool exactly that case.
+// crash) — undefined hands loadTool exactly that case.
 async function manifestDataOf(toolDir: string): Promise<unknown> {
   try {
-    return JSON.parse(await readFile(`${toolDir}/manifest.json`, "utf8"));
+    return JSON.parse(await readFile(`${toolDir}/${MANIFEST_FILENAME}`, "utf8"));
   } catch {
     return undefined;
   }
@@ -27,20 +29,16 @@ function printHuman(findings: ValidationFinding[]): void {
   }
 }
 
-// Load failure (unreadable file, import throw) is R1 here — the loader's
-// finding; validate is pure over the loaded module. Either way the Manifest
-// is still judged as data (docs/contract.md §6).
+// loadTool owns the whole run — adapter IO, R1, and the §6 "judge the
+// Manifest with or without a loadable module" behavior — so the CLI adds
+// only the directory's data.
 async function findingsFor(toolDir: string): Promise<ValidationFinding[]> {
-  const tool = await toolSourceFromFile(`${toolDir}/tool.ts`);
-  const manifestData = await manifestDataOf(toolDir);
-  let mod: ToolModule;
-  try {
-    mod = (await tool.loadModule()) as ToolModule;
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    return [{ rule: "R1", message: `tool.ts failed to import: ${detail}` }, ...manifestFindings(manifestData)];
-  }
-  return validateTool(tool.source, mod, manifestData);
+  const tool = await loadTool(
+    basename(toolDir),
+    toolSourceFromFile(`${toolDir}/tool.ts`),
+    await manifestDataOf(toolDir),
+  );
+  return tool.findings;
 }
 
 export async function main(argv: readonly string[]): Promise<number> {
@@ -52,17 +50,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const toolDir = positional[0];
-  let findings: ValidationFinding[];
-  try {
-    findings = await findingsFor(toolDir);
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    findings = [
-      { rule: "R1", message: `${toolDir}/tool.ts could not be read: ${detail}` },
-      ...manifestFindings(await manifestDataOf(toolDir)),
-    ];
-  }
+  const findings = await findingsFor(positional[0]);
 
   if (asJson) {
     console.log(JSON.stringify(findings, null, 2));

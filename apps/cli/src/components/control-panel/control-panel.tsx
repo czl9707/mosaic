@@ -38,9 +38,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { CURATED_FONTS } from "mosaic/manifest-schema";
-import type { ControlDescriptor, Fill } from "mosaic/tool";
-import { controlSections, type ResolvedControl } from "mosaic/tool-loading";
-import type { ControlValues } from "mosaic/tool-loading";
+import type { Fill } from "mosaic/tool";
+import type { ControlSection, ControlValues, ResolvedControl } from "mosaic/tool-loading";
 
 /** The panel's edit affordances, wired to the Manifest edit operations by
  * the sidebar; absent in normal mode, where the panel is plain usage.
@@ -686,13 +685,15 @@ function ControlRow({
 }
 
 export function ControlPanel({
-  controls,
+  sections,
   values,
   onChange,
   edit,
   className,
 }: {
-  controls: ControlDescriptor[];
+  /** Resolved panel structure — the sidebar's controlSections over the
+   * Manifest, hidden Controls flagged. This panel is the display seam. */
+  sections: ControlSection[];
   values: ControlValues;
   onChange: (id: string, value: unknown) => void;
   edit?: PanelEditOps;
@@ -714,13 +715,40 @@ export function ControlPanel({
   const appliedRef = useRef(0);
   const rowRefs = useRef(new Map<string, HTMLElement>());
 
-  const active = useMemo(() => {
-    if (!orderIds) return controls;
-    const byId = new Map(controls.map((c) => [c.id, c] as const));
-    return orderIds
-      .map((id) => byId.get(id))
-      .filter((c): c is ControlDescriptor => c !== undefined);
-  }, [controls, orderIds]);
+  // The drag edits array order: during a drag the rows display in the
+  // dragged order, regrouped by each row's owning section (first-appearance
+  // order — the same grouping rule the sidebar's controlSections used).
+  const orderedRows = useMemo(() => {
+    const rows = sections.flatMap((section) =>
+      section.controls.map((control) => ({ control, section: section.name })),
+    );
+    if (!orderIds) return rows;
+    const byId = new Map(rows.map((row) => [row.control.id, row] as const));
+    return orderIds.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [row] : [];
+    });
+  }, [sections, orderIds]);
+
+  // Display filter over the dragged-and-regrouped sections: the normal panel
+  // hides hidden Controls (and the sections left empty by that); edit mode
+  // shows them in place at their Manifest position (dimmed).
+  const visibleSections = useMemo(() => {
+    const grouped: ControlSection[] = [];
+    for (const { control, section: name } of orderedRows) {
+      let section = grouped.find((s) => s.name === name);
+      if (!section) {
+        section = { name, controls: [] };
+        grouped.push(section);
+      }
+      section.controls.push(control);
+    }
+    return edit
+      ? grouped
+      : grouped
+          .map((s) => ({ ...s, controls: s.controls.filter((c) => !c.hidden) }))
+          .filter((s) => s.controls.length > 0);
+  }, [orderedRows, edit]);
 
   const beginDrag = (id: string) => (e: React.PointerEvent) => {
     if (!edit) return;
@@ -731,7 +759,7 @@ export function ControlPanel({
     appliedRef.current = 0;
     setDragId(id);
     setDragOffset(0);
-    const start = controls.map((c) => c.id);
+    const start = sections.flatMap((section) => section.controls.map((c) => c.id));
     orderRef.current = start;
     setOrderIds(start);
 
@@ -772,7 +800,8 @@ export function ControlPanel({
       const drag = dragIdRef.current;
       if (order && drag) {
         const toIndex = order.indexOf(drag);
-        if (toIndex !== controls.findIndex((c) => c.id === drag)) {
+        const flat = sections.flatMap((section) => section.controls.map((c) => c.id));
+        if (toIndex !== flat.indexOf(drag)) {
           edit.onMove(drag, toIndex);
         }
       }
@@ -787,14 +816,6 @@ export function ControlPanel({
     window.addEventListener("pointerup", onEnd);
     window.addEventListener("pointercancel", onEnd);
   };
-
-  // Panel structure comes from the Manifest seam: sections in first-appearance
-  // order; grouping is panel metadata only — `values` stays flat. The normal
-  // panel hides hidden Controls; edit mode shows them in place at their
-  // Manifest position (dimmed), so the panel order the drag edits is the one
-  // array order.
-  const visible = edit ? active : active.filter((c) => !c.hidden);
-  const sections = controlSections(visible);
 
   const renderRow = (control: ResolvedControl) => {
     return (
@@ -833,12 +854,12 @@ export function ControlPanel({
       {/* The viewport's table layout sizes to the widest child; pin each
           content block to the pane budget so rows cannot stretch past it. */}
       <div className={cn("flex flex-col", dragId && "select-none")}>
-        {sections.length <= 1 ? (
+        {visibleSections.length <= 1 ? (
           <div className="box-border flex w-[var(--panel-w)] flex-col gap-4 p-4">
-            {sections[0]?.controls.map(renderRow)}
+            {visibleSections[0]?.controls.map(renderRow)}
           </div>
         ) : (
-          sections.map((section, i) => (
+          visibleSections.map((section, i) => (
             <Accordion
               key={section.name}
               title={section.name}

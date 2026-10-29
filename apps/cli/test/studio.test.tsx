@@ -39,7 +39,6 @@ const validTool: StudioTool = {
     kind: "motion",
     controls: [speed, hue, note],
   },
-  controls: [speed, hue, note],
   render: renderStub,
 };
 
@@ -52,7 +51,6 @@ const secondTool: StudioTool = {
   manifest: {
     controls: [{ id: "h", type: "color", default: "#112233", label: "H", section: "Color" }],
   },
-  controls: [{ id: "h", type: "color", default: "#112233", label: "H", section: "Color" }],
   render: renderStub,
 };
 
@@ -66,7 +64,6 @@ const brokenTool: StudioTool = {
     { rule: "R6", message: "source uses Math.random" },
   ],
   manifest: { controls: [] },
-  controls: [],
   render: renderStub,
 };
 
@@ -195,7 +192,6 @@ describe("Studio page", () => {
     const multi: StudioTool = {
       ...validTool,
       manifest: { ...validTool.manifest, controls: [hue, speed] },
-      controls: [hue, speed], // Color section first, Motion second
     };
     renderStudio([multi]);
     const color = screen.getByText("Color");
@@ -209,7 +205,6 @@ describe("Studio page", () => {
     const single: StudioTool = {
       ...validTool,
       manifest: { ...validTool.manifest, controls: [speed] },
-      controls: [speed], // Speed only — one section
     };
     renderStudio([single]);
     expect(screen.getByText("Speed")).toBeInTheDocument();
@@ -357,8 +352,7 @@ describe("Studio page", () => {
       renderStudio([
         {
           ...validTool,
-          manifest: { ...validTool.manifest, controls: [...validTool.controls, go] },
-          controls: [...validTool.controls, go],
+          manifest: { ...validTool.manifest, controls: [...validTool.manifest.controls, go] },
           render: (args) => { counts.push(args.values.go); },
         },
       ]);
@@ -392,8 +386,7 @@ describe("Studio page", () => {
     };
     const withMulti: StudioTool = {
       ...validTool,
-      manifest: { ...validTool.manifest, controls: [...validTool.controls, pics] },
-      controls: [...validTool.controls, pics],
+      manifest: { ...validTool.manifest, controls: [...validTool.manifest.controls, pics] },
     };
     renderStudio([withMulti]);
     const srcs = () => [...document.querySelectorAll("img")].map((el) => el.getAttribute("src"));
@@ -437,8 +430,7 @@ describe("Studio page", () => {
       renderStudio([
         {
           ...validTool,
-          manifest: { ...validTool.manifest, controls: [...validTool.controls, stream] },
-          controls: [...validTool.controls, stream],
+          manifest: { ...validTool.manifest, controls: [...validTool.manifest.controls, stream] },
           render: (args) => { draws.push([args.values.stream(), args.values.stream()]); },
         },
       ]);
@@ -543,7 +535,6 @@ describe("Studio page", () => {
         {
           ...validTool,
           manifest: { ...validTool.manifest, controls: [a, b] },
-          controls: [a, b],
           render: (args) => { draws.push([args.values.a(), args.values.b()]); },
         },
       ]);
@@ -796,9 +787,6 @@ describe("Studio edit mode", () => {
           c.id === "speed" ? { ...c, label: "Velocity" } : c,
         ),
       },
-      controls: validTool.controls.map((c) =>
-        c.id === "speed" ? { ...c, label: "Velocity" } : c,
-      ),
     };
     view.rerender(view.rerenderPage([reloaded]));
 

@@ -23,6 +23,11 @@ describe("renameControl", () => {
     expect(() => renameControl(manifest(), "nope", "Tint")).toThrow(/nope/);
   });
 
+  it("rejects a blank label and stores the trimmed one — the meta-schema's constraint, held here", () => {
+    expect(() => renameControl(manifest(), "hue", "   ")).toThrow(/non-empty/);
+    expect(renameControl(manifest(), "hue", "  Tint  ").controls[1]?.label).toBe("Tint");
+  });
+
   it("returns a new manifest; the input is untouched", () => {
     const original = manifest();
     const edited = renameControl(original, "hue", "Tint");

@@ -36,9 +36,9 @@ describe("a Tool directory outside the package", () => {
         ],
       }),
     );
-    const tool = await toolSourceFromFile(join(dir, "tool.ts"));
+    const loaded = await toolSourceFromFile(join(dir, "tool.ts")).load();
     const manifestData = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
-    const errors = validateTool(tool.source, (await tool.loadModule()) as ToolModule, manifestData);
+    const errors = validateTool(loaded.source, loaded.mod as ToolModule, manifestData);
     expect(errors).toEqual([]);
   });
 });

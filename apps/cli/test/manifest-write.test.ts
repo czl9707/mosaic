@@ -75,7 +75,23 @@ describe("manifest write endpoint", () => {
     expect(path).toBe(join(toolsRoot, "demo", "manifest.json"));
 
     const written = readFileSync(path, "utf8");
-    expect(written).toBe(`${JSON.stringify(manifest, null, 2)}\n`);
+    // The file holds the parsed (canonical) Manifest: pretty-printed, with a
+    // trailing newline — key order is the meta-schema's, not the body's.
+    expect(written.endsWith("\n")).toBe(true);
+    expect(written).toBe(`${JSON.stringify(JSON.parse(written), null, 2)}\n`);
     expect(JSON.parse(written)).toEqual(manifest);
+  });
+
+  it("rejects a body the Manifest meta-schema refuses, writing nothing", async () => {
+    const before = readFileSync(join(toolsRoot, "demo", "manifest.json"), "utf8");
+    const res = await fetch(new URL("/mosaic/manifest?tool=demo", studio.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        controls: [{ id: "x", type: "knob", default: 1, label: "X", section: "S" }],
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(readFileSync(join(toolsRoot, "demo", "manifest.json"), "utf8")).toBe(before);
   });
 });

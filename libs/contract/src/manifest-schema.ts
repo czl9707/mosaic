@@ -31,6 +31,9 @@ export interface ParsedManifest {
   controls: ControlDescriptor[];
 }
 
+/** The Manifest's one filename on disk (docs/contract.md §1). */
+export const MANIFEST_FILENAME = "manifest.json";
+
 export type ManifestIssue = { path: string; message: string };
 export type ParsedManifestResult =
   | { ok: true; manifest: ParsedManifest }
@@ -118,7 +121,15 @@ export function parseManifest(data: unknown): ParsedManifestResult {
       })),
     };
   }
-  const manifest = parsed.data as ParsedManifest;
+  // The schema deliberately does not judge `name`/`kind`; normalize them to
+  // the ParsedManifest type's truth here, once — absent, or the host's
+  // fallbacks decide (docs/contract.md §2). Consumers never re-guard.
+  const raw = parsed.data as { name?: unknown; kind?: unknown; controls: ControlDescriptor[] };
+  const manifest: ParsedManifest = {
+    name: typeof raw.name === "string" && raw.name.trim().length > 0 ? raw.name.trim() : undefined,
+    kind: raw.kind === "static" || raw.kind === "motion" ? raw.kind : undefined,
+    controls: raw.controls,
+  };
   const seen = new Set<string>();
   for (const control of manifest.controls) {
     if (seen.has(control.id)) {

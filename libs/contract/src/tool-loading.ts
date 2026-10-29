@@ -20,24 +20,19 @@ export type ControlValues = Record<string, unknown>;
 
 /** A Tool as a host holds it. Filesystem-free: where the Tool came from is
  * the caller's concern; `name` is identity (the Tool directory's name);
- * `displayName` is what the UI shows — the Manifest's `name` when it is a
- * usable string, `name` otherwise (docs/contract.md §2). */
+ * `displayName` is what the UI shows — the Manifest's `name`, or `name`
+ * (docs/contract.md §2: parseManifest normalizes unusable names away). */
 export interface LoadedTool {
   name: string;
   displayName: string;
   findings: ValidationFinding[];
   /** docs/contract.md §2 — anything but "static" loads as "motion". */
   kind: "static" | "motion";
-  /** The Manifest's Control descriptors, array order = panel order. */
-  controls: ControlDescriptor[];
+  /** The parsed Manifest — descriptors in panel order. Unparseable Manifest
+   * data degrades to one with no Controls; the findings carry the why. */
+  manifest: ParsedManifest;
   /** Present when tool.ts loaded, findings or not; absent when it failed to load. */
   render?: (args: RenderArgs) => void;
-}
-
-function displayNameOf(name: string, manifest: ParsedManifest | undefined): string {
-  const display = manifest?.name;
-  if (typeof display === "string" && display.trim().length > 0) return display.trim();
-  return name;
 }
 
 export async function loadTool(
@@ -45,9 +40,11 @@ export async function loadTool(
   source: ToolSource,
   manifestData: unknown,
 ): Promise<LoadedTool> {
-  let mod: Record<string, unknown>;
+  // One load — source text and module from the same file version — and the
+  // one R1 owner: any adapter failure lands here.
+  let loaded: { source: string; mod: Record<string, unknown> };
   try {
-    mod = (await source.loadModule()) as Record<string, unknown>;
+    loaded = await source.load();
   } catch (err) {
     // The Manifest is judged as data even without a loadable module
     // (docs/contract.md §6): a broken tool.ts must not hide a broken
@@ -59,28 +56,27 @@ export async function loadTool(
         { rule: "R1", message: `tool.ts failed to load: ${String(err)}` },
         ...manifestFindings(manifestData),
       ],
-      controls: [],
+      manifest: { controls: [] },
       kind: "motion",
     };
   }
 
   // One module evaluation: the module loaded here is validate's too.
-  const findings = validateTool(source.source, mod as ToolModule, manifestData);
+  const findings = validateTool(loaded.source, loaded.mod as ToolModule, manifestData);
 
   const parsed = parseManifest(manifestData);
-  const manifest = parsed.ok ? parsed.manifest : undefined;
+  const manifest = parsed.ok ? parsed.manifest : { controls: [] };
 
-  const render =
-    typeof mod.default === "function"
-      ? (mod.default as (args: RenderArgs) => void)
-      : undefined;
   return {
     name,
-    displayName: displayNameOf(name, manifest),
+    displayName: manifest.name ?? name,
     findings,
-    kind: manifest?.kind === "static" ? "static" : "motion",
-    controls: manifest?.controls ?? [],
-    render,
+    kind: manifest.kind === "static" ? "static" : "motion",
+    manifest,
+    render:
+      typeof loaded.mod.default === "function"
+        ? (loaded.mod.default as (args: RenderArgs) => void)
+        : undefined,
   };
 }
 

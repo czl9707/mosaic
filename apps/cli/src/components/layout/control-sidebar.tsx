@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useBlocker } from "react-router";
 import { Pencil, PencilOff, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ import {
   setControlHidden,
 } from "mosaic/manifest-edit";
 import type { ParsedManifest } from "mosaic/manifest-schema";
-import type { ControlValues } from "mosaic/tool-loading";
+import { controlSections, type ControlValues } from "mosaic/tool-loading";
 import type { StudioTool } from "../../studio";
 import { saveManifest } from "../../helper/manifest-save.ts";
 import { PANEL_W, ROW_H } from "./vars";
@@ -92,6 +92,9 @@ export function ControlSidebar({ tool, values, onValueChange, onReset }: {
     });
   };
 
+  // Grouping is the sidebar's: the panel receives resolved sections only.
+  const sections = useMemo(() => controlSections(manifest.controls), [manifest]);
+
   const edit: PanelEditOps | undefined =
     editMode && tool !== undefined && values !== undefined
       ? {
@@ -125,7 +128,7 @@ export function ControlSidebar({ tool, values, onValueChange, onReset }: {
       </PaneTitle>
       {tool !== undefined && values !== undefined && (
         <ControlPanel
-          controls={manifest.controls}
+          sections={sections}
           values={values}
           onChange={onValueChange}
           edit={edit}

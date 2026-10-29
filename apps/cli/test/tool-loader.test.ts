@@ -32,15 +32,14 @@ function loaderFor(
     const name = url.replace(/^\/@fs\/r\//, "").replace(/\/tool\.ts.*$/, "");
     if (!(name in sources)) throw new Error(`no source for ${name}`);
     return {
-      source: SOURCE,
-      loadModule: async () => sources[name] as Record<string, unknown>,
+      load: async () => ({ source: SOURCE, mod: sources[name] as Record<string, unknown> }),
     };
   };
   const manifestOf = async (url: string) => {
     const name = url.replace(/^\/@fs\/r\//, "").replace(/\/manifest\.json.*$/, "");
     return manifests[name];
   };
-  return createToolLoader(toolsRoot, async (url) => sourceOf(url), manifestOf);
+  return createToolLoader(toolsRoot, (url) => sourceOf(url), manifestOf);
 }
 
 describe("ToolLoader.loadAll", () => {
@@ -56,7 +55,6 @@ describe("ToolLoader.loadAll", () => {
     expect(tools[0]?.findings).toEqual([]);
     expect(tools[0]?.render).toBe(render);
     expect(tools[0]?.displayName).toBe("Orbit Rings");
-    expect(tools[0]?.controls).toEqual(manifest().controls);
     expect(tools[0]?.manifest).toEqual(manifest());
   });
 
@@ -78,7 +76,7 @@ describe("ToolLoader.loadAll", () => {
     const tools = await loader.loadAll(groupsOf("arc"));
     expect(tools[0]?.findings.map((f) => f.rule)).toEqual(["R2"]);
     expect(tools[0]?.findings[0]?.message).toMatch(/manifest\.json/);
-    expect(tools[0]?.controls).toEqual([]);
+    expect(tools[0]?.manifest.controls).toEqual([]);
     expect(tools[0]?.manifest).toEqual({ controls: [] });
   });
 
@@ -88,11 +86,10 @@ describe("ToolLoader.loadAll", () => {
       { root: "/other", modules: { "./zed/tool.ts": async () => ({}) } },
     ];
     const fetched: string[] = [];
-    const loader = createToolLoader("/opened", async (url) => {
+    const loader = createToolLoader("/opened", (url) => {
       fetched.push(url);
       return {
-        source: SOURCE,
-        loadModule: async () => ({ default: () => {} }),
+        load: async () => ({ source: SOURCE, mod: { default: () => {} } }),
       };
     }, async (url) => {
       fetched.push(url);
@@ -112,9 +109,8 @@ describe("ToolLoader.loadAll", () => {
 describe("ToolLoader.reload", () => {
   it("re-evaluates the Tool owning the changed file", async () => {
     const latest = { mod: { default: () => "one" } as Record<string, unknown> };
-    const loader = createToolLoader("/r", async () => ({
-      source: SOURCE,
-      loadModule: async () => latest.mod,
+    const loader = createToolLoader("/r", () => ({
+      load: async () => ({ source: SOURCE, mod: latest.mod }),
     }), async () => manifest());
     await loader.loadAll(groupsOf("arc"));
 

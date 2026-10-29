@@ -3,28 +3,24 @@ import { toast } from "sonner";
 import { CanvasPane } from "./components/layout/canvas-pane";
 import { ControlSidebar } from "./components/layout/control-sidebar";
 import type { RuleId } from "mosaic/validate";
-import type { ParsedManifest } from "mosaic/manifest-schema";
 import { valuesSchemaOf } from "mosaic/values-schema";
 import type { ControlValues, LoadedTool } from "mosaic/tool-loading";
 
-export type { ControlValues, LoadedTool } from "mosaic/tool-loading";
-
-/** A LoadedTool as the Studio shows it: with the folder path for the sidebar
- * and the parsed Manifest the panel edits rewrite. */
-export type StudioTool = LoadedTool & { path: string; manifest: ParsedManifest };
+/** A LoadedTool as the Studio shows it: with the folder path for the sidebar. */
+export type StudioTool = LoadedTool & { path: string };
 
 // R4 (invalid default) still lets the Tool run — a warning. Every other
 // rule breaks the Tool — an error (docs/studio.md §5).
 const WARNING_RULES = new Set<RuleId>(["R4"]);
 const WARNING_TOAST_MS = 5000;
 
-function initialValues(controls: LoadedTool["controls"]): ControlValues {
-  return Object.fromEntries(controls.map((descriptor) => [descriptor.id, descriptor.default]));
+function initialValues(manifest: LoadedTool["manifest"]): ControlValues {
+  return Object.fromEntries(manifest.controls.map((descriptor) => [descriptor.id, descriptor.default]));
 }
 
 export function Studio({ tools, tool }: { tools: StudioTool[]; tool: StudioTool | undefined }) {
   const [valuesByName, setValuesByName] = useState<Record<string, ControlValues>>(() =>
-    Object.fromEntries(tools.map((t) => [t.name, initialValues(t.controls)])),
+    Object.fromEntries(tools.map((t) => [t.name, initialValues(t.manifest)])),
   );
   // Render throws captured by the §4 boundary, keyed by Tool name.
   const [renderErrors, setRenderErrors] = useState<Record<string, string>>({});
@@ -36,7 +32,7 @@ export function Studio({ tools, tool }: { tools: StudioTool[]; tool: StudioTool 
   // silently feeding the render a wrong-typed value.
   useEffect(() => {
     for (const t of tools) {
-      const check = valuesSchemaOf(t.manifest).safeParse(initialValues(t.controls));
+      const check = valuesSchemaOf(t.manifest).safeParse(initialValues(t.manifest));
       if (check.success) {
         toast.dismiss(`values:${t.name}`);
         continue;
@@ -53,7 +49,7 @@ export function Studio({ tools, tool }: { tools: StudioTool[]; tool: StudioTool 
       if (tools.every((t) => t.name in prev)) return prev;
       const next = { ...prev };
       for (const t of tools) {
-        if (!(t.name in next)) next[t.name] = initialValues(t.controls);
+        if (!(t.name in next)) next[t.name] = initialValues(t.manifest);
       }
       return next;
     });
@@ -72,7 +68,7 @@ export function Studio({ tools, tool }: { tools: StudioTool[]; tool: StudioTool 
   const onResetControls = useCallback((name: string) => {
     const tool = tools.find((t) => t.name === name);
     if (!tool) return;
-    setValuesByName((prev) => ({ ...prev, [name]: initialValues(tool.controls) }));
+    setValuesByName((prev) => ({ ...prev, [name]: initialValues(tool.manifest) }));
   }, [tools]);
 
   const onRenderError = useCallback((name: string, message: string) => {

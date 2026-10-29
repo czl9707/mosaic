@@ -9,8 +9,7 @@ const source = (
   mod: unknown,
   text = "const speed = 1; export default (args) => { void args.values.speed; void args.values[\"speed\"]; };",
 ): ToolSource => ({
-  source: text,
-  loadModule: async () => mod as Record<string, unknown>,
+  load: async () => ({ source: text, mod: mod as Record<string, unknown> }),
 });
 
 const manifest = () =>
@@ -30,7 +29,7 @@ describe("loadTool", () => {
     const tool = await loadTool("demo", source({ default: render }), manifest());
     expect(tool.name).toBe("demo");
     expect(tool.findings).toEqual([]);
-    expect(idsOf(tool.controls)).toEqual(["speed"]);
+    expect(idsOf(tool.manifest.controls)).toEqual(["speed"]);
     expect(tool.render).toBe(render);
   });
 
@@ -38,8 +37,7 @@ describe("loadTool", () => {
     const tool = await loadTool(
       "boom",
       {
-        source: "",
-        loadModule: async () => {
+        load: async () => {
           throw new Error("boom at import");
         },
       },
@@ -48,7 +46,7 @@ describe("loadTool", () => {
     expect(tool.findings).toEqual([
       { rule: "R1", message: expect.stringMatching(/boom at import/) },
     ]);
-    expect(tool.controls).toEqual([]);
+    expect(tool.manifest.controls).toEqual([]);
     expect(tool.render).toBeUndefined();
   });
 
@@ -56,8 +54,7 @@ describe("loadTool", () => {
     const tool = await loadTool(
       "boom",
       {
-        source: "",
-        loadModule: async () => {
+        load: async () => {
           throw new Error("boom at import");
         },
       },
@@ -78,21 +75,21 @@ describe("loadTool", () => {
   it("a non-function default export keeps the Manifest: R3 from validate, render simply absent", async () => {
     const tool = await loadTool("no-render", source({ default: 42 }), manifest());
     expect(tool.findings.map((f) => f.rule)).toEqual(["R3"]);
-    expect(idsOf(tool.controls)).toEqual(["speed"]);
+    expect(idsOf(tool.manifest.controls)).toEqual(["speed"]);
     expect(tool.render).toBeUndefined();
   });
 
   it("an invalid Manifest is R2 — never a crash — with empty controls and motion kind", async () => {
     const tool = await loadTool("broken", source({ default: () => {} }), { controls: "no" });
     expect(tool.findings.map((f) => f.rule)).toEqual(["R2"]);
-    expect(tool.controls).toEqual([]);
+    expect(tool.manifest.controls).toEqual([]);
     expect(tool.kind).toBe("motion");
   });
 
   it("a missing Manifest is R2 with empty controls", async () => {
     const tool = await loadTool("absent", source({ default: () => {} }), undefined);
     expect(tool.findings.map((f) => f.rule)).toEqual(["R2"]);
-    expect(tool.controls).toEqual([]);
+    expect(tool.manifest.controls).toEqual([]);
   });
 
   it("kind reads the Manifest: \"static\" stays, anything else loads as \"motion\"", async () => {

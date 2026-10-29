@@ -60,11 +60,10 @@ describe("controlValueSchema", () => {
     const seed = controlValueSchema({ id: "count", type: "seed", default: 1, label: "C", section: "S" });
     expect(() => seed.parse(-1)).toThrow(/non-negative/);
     expect(() => seed.parse(1.5)).toThrow(/integer/);
-    const sevenA = seed.parse(7);
-    const sevenB = seed.parse(7);
-    expect(typeof sevenA).toBe("function");
+    const sevenA = seed.parse(7) as () => number;
+    const sevenB = seed.parse(7) as () => number;
     expect([sevenA(), sevenA(), sevenA()]).toEqual([sevenB(), sevenB(), sevenB()]);
-    const eight = seed.parse(8);
+    const eight = seed.parse(8) as () => number;
     expect([eight(), eight(), eight()]).not.toEqual([sevenA(), sevenA(), sevenA()]);
   });
 
