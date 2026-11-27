@@ -1,6 +1,6 @@
 # Mosaic — Plan
 
-High-level structure only. An open, local-first studio where a coding agent builds parametric visual tools from plain-language briefs. Tools are plain project files; no lock-in.
+High-level structure only. An open, local-first studio where a coding agent builds parametric visual tools from plain-language briefs, bundled into a single app.
 
 ## Audiences
 
@@ -9,20 +9,19 @@ High-level structure only. An open, local-first studio where a coding agent buil
 
 ## Product shape
 
-- Tools live as plain files (code + manifest + presets) inside the user's project.
-- A coding agent creates and edits tools; a studio webapp renders them live with a generated control panel.
-- A small CLI on the npm package carries operations the agent can't do with file edits alone (validate first; more later).
+- One design-tools app (`apps/studio`): the shell plus a bundled tool registry; each tool is a folder in the repo owning its state, engine, tests, and panel.
+- A coding agent builds tools in-repo; the studio renders them live with hand-composed accordion panels.
+- `pnpm dev` runs the studio; everything else is file edits.
 - Local only until most of the plan is done. Hosted version and gallery come last.
 
 ## Stage ladder
 
-### Stage 1 — Minimal usable studio (publishable)
+### Stage 1 — Minimal usable studio (shipped)
 
-- Tool contract + manifest.
-- Studio webapp: canvas, generated control panel, hot reload.
-- Skill that lets an agent turn a brief into a tool + manifest.
-- CLI `validate` (manifest ↔ code consistency; broken tool = error surface, not dead studio).
-- 3–5 sample tools, built through the system itself (dogfooding).
+- The design-tools app (`apps/studio`) with the bundled tool registry and lazy `/tools/<name>` routes.
+- The shell: header, Tools sidebar, the canvas-pane pattern, and the layout-sizing CSS variables.
+- The UI kit (`libs/ui`): vendored shadcn components, the Kibo color picker, hooks.
+- The first tool, tangent-arc: a bitangent circle-path editor with its own engine modules, tests, and accordion panel, built in-repo.
 - Local repo; publish happens at the end of this stage.
 
 ### Stage 2 — Quality loop
@@ -48,6 +47,5 @@ High-level structure only. An open, local-first studio where a coding agent buil
 
 ## Principles
 
-- Plain files are the source of truth; the manifest is the lock-in insurance.
 - Each stage ends with something usable end-to-end.
 - The agent edits files directly; the CLI only does what file edits cannot.

@@ -1,5 +1,7 @@
 # Manifest as a JSON data file, superseding the zod export inside `tool.ts`
 
+Status: superseded by [0003-bundled-tools](0003-bundled-tools.md).
+
 ADR 0001 chose a zod `controls` export inside `tool.ts` so `Values` could be inferred from the schema. What that choice could not serve is the Control panel as an editor: renaming a label, reordering Controls, hiding one, changing a default are all Manifest edits, and the Studio would have to regenerate TypeScript source text to make them — UI writing TypeScript is exactly the fragility a data file removes. The Manifest moves to **`manifest.json`** in the Tool directory: an array of Control descriptors (array order is panel order) parsed by a zod meta-schema that judges structure only. `tool.ts` shrinks to a hand-written `Values` interface and the default-export `render`; the display `name` and `kind` move into the Manifest file too.
 
 The cost, accepted deliberately: `z.infer` is gone, so every Tool hand-writes its `Values` interface, and Manifest↔code drift is no longer impossible by construction — a renamed Control is caught by `validate` (the id-derived R5 and R7, run over the descriptors) and by the runtime value parsing the Studio performs on every loaded value set, instead of being a compile error in the Tool itself.

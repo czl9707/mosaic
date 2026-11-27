@@ -95,15 +95,24 @@ export const ColorPicker = ({
     }
   }, [value]);
 
+  // Emission keys on the color state only. Consumers pass inline arrows, so
+  // `onChange` gets a fresh identity every parent render; keying the effect on
+  // it re-emits on each echo and ends in "Maximum update depth exceeded".
+  const onChangeRef = useRef(onChange);
   useEffect(() => {
-    if (onChange) {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    const emit = onChangeRef.current;
+    if (emit) {
       const color = Color.hsl(hue, saturation, lightness).alpha(alpha / 100);
       const rgba = color.rgb().array();
 
       lastEmitted.current = color.hexa();
-      onChange([rgba[0], rgba[1], rgba[2], alpha / 100]);
+      emit([rgba[0], rgba[1], rgba[2], alpha / 100]);
     }
-  }, [hue, saturation, lightness, alpha, onChange]);
+  }, [hue, saturation, lightness, alpha]);
 
   return (
     <ColorPickerContext.Provider

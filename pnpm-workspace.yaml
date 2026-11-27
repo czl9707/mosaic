@@ -1,7 +1,6 @@
 packages:
-  - libs/contract
   - libs/ui
-  - apps/cli
+  - apps/studio
 allowBuilds:
   esbuild: true
 # jest-dom does not declare its vitest peer, so its `expect.extend` resolves

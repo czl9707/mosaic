@@ -14,9 +14,7 @@
     "noUnusedParameters": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"],
-      "mosaic/tool": ["../contract/src/tool.ts"],
-      "mosaic/validate": ["../contract/src/validate.ts"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src", "test"]

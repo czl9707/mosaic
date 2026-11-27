@@ -1,5 +1,0 @@
-{
-  "controls": [
-    { "id": "speed", "type": "knob", "default": 1, "label": "Speed", "section": "Motion" }
-  ]
-}

@@ -1,5 +1,0 @@
-{
-  "controls": [
-    { "id": "2fast", "type": "slider", "min": 0, "max": 5, "default": 1, "label": "Too fast", "section": "Motion" }
-  ]
-}

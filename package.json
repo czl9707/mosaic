@@ -2,13 +2,10 @@
   "name": "mosaic-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "Mosaic studio workspace: contract library, shared UI, and the viewer app",
+  "description": "Mosaic studio workspace: shared UI and the design-tools app",
   "scripts": {
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test"
-  },
-  "devDependencies": {
-    "mosaic": "workspace:*"
   }
 }

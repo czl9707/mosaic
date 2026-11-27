@@ -1,3 +1,4 @@
+import Color from "color";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -54,5 +55,32 @@ describe("ColorPickerSelection initial-color dot", () => {
     // #ff0000: HSV s 1, v 1 → top-right corner.
     expect(dotOf(container).style.left).toBe("100%");
     expect(dotOf(container).style.top).toBe("0%");
+  });
+});
+
+describe("ColorPicker onChange emission", () => {
+  it("a fresh onChange identity per render does not re-emit the same color", () => {
+    // Consumers hand the picker inline arrows, so onChange gets a new
+    // identity on every parent render. The emission effect must key on the
+    // color state, never on that identity — otherwise each echo re-emits
+    // and the loop ends in "Maximum update depth exceeded".
+    const emissions: string[] = [];
+    function Harness({ value }: { value: string }) {
+      return (
+        <ColorPicker
+          value={value}
+          onChange={(rgba) => {
+            emissions.push(Color(rgba).hexa());
+          }}
+        >
+          <ColorPickerSelection className="h-40" />
+        </ColorPicker>
+      );
+    }
+    const { rerender } = render(<Harness value="#33ccff" />);
+    rerender(<Harness value="#33ccff" />);
+    rerender(<Harness value="#33ccff" />);
+    expect(emissions.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(emissions).size).toBe(1);
   });
 });

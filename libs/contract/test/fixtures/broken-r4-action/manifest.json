@@ -1,5 +1,0 @@
-{
-  "controls": [
-    { "id": "press", "type": "action", "default": 5, "label": "Press", "section": "Input" }
-  ]
-}

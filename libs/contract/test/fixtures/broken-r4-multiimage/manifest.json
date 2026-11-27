@@ -1,6 +1,0 @@
-{
-  "controls": [
-    { "id": "gallery", "type": "multiImage", "max": 1, "default": ["data:image/png;base64,iVBORw0KGgo=", "data:image/png;base64,AAAA"], "label": "Gallery", "section": "Image" },
-    { "id": "logo", "type": "multiImage", "default": ["not-a-data-url"], "label": "Logo", "section": "Image" }
-  ]
-}

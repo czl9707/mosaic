@@ -1,6 +1,0 @@
-{
-  "controls": [
-    { "id": "speed", "type": "slider", "min": 0, "max": 5, "default": 1, "label": "Speed", "section": "Motion" },
-    { "id": "unusedSeed", "type": "seed", "default": 7, "label": "Unused seed", "section": "Random" }
-  ]
-}
