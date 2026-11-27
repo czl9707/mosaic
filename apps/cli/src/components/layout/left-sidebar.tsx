@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Accordion } from "@/components/ui/accordion";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import type { StudioTool } from "../../studio";
+import type { ToolEntry } from "../../tools/registry";
 import { PANE_W, ROW_H } from "./vars";
 
 // A segment keeps its identity when shortened: ".scratch" → ".s", not ".".
@@ -27,7 +27,7 @@ function useAbbreviatedPath(path: string, columnRef: RefObject<HTMLSpanElement |
       let best = path;
       for (let keep = segments.length; keep >= 1; keep--) {
         const candidate = segments
-          .map((s, i) => (i < segments.length - keep ? initial(s) : s))
+          .map((s: string, i: number) => (i < segments.length - keep ? initial(s) : s))
           .join("/");
         measure.textContent = candidate;
         best = candidate;
@@ -41,10 +41,9 @@ function useAbbreviatedPath(path: string, columnRef: RefObject<HTMLSpanElement |
   return text;
 }
 
-// A Tool row carries its folder path on the right, clamped; no status icon —
-// findings surface as a toast, never as row chrome.
+// A Tool row carries its folder path on the right, clamped.
 function ToolRow({ tool, selectedName, onSelect }: {
-  tool: StudioTool;
+  tool: ToolEntry;
   selectedName: string | undefined;
   onSelect: (name: string) => void;
 }) {
@@ -61,7 +60,7 @@ function ToolRow({ tool, selectedName, onSelect }: {
           tool.name === selectedName && "bg-accent",
         )}
       >
-        <span className="truncate">{tool.displayName}</span>
+        <span className="truncate">{tool.title}</span>
         <span
           ref={pathRef}
           className="min-w-0 flex-1 truncate text-right text-[10px] text-muted-foreground"
@@ -73,36 +72,12 @@ function ToolRow({ tool, selectedName, onSelect }: {
   );
 }
 
-function ToolList({ tools, selectedName, onSelect }: {
-  tools: StudioTool[];
+/** One "Tools" section listing the bundled registry. */
+export function ToolSidebar({ tools, selectedName, onSelect }: {
+  tools: ToolEntry[];
   selectedName: string | undefined;
   onSelect: (name: string) => void;
 }) {
-  return (
-    <ul className="flex flex-col">
-      {tools.map((t) => (
-        <ToolRow key={t.path} tool={t} selectedName={selectedName} onSelect={onSelect} />
-      ))}
-    </ul>
-  );
-}
-
-/**
- * The registry's roots, grouped: the opened root is what the user is working
- * on (open by default); every other registered root stays one click away.
- * Only the opened root is watched, so the split is also the live-reload
- * boundary (docs/studio.md §1).
- */
-export function ToolSidebar({ tools, currentRoot, selectedName, onSelect }: {
-  tools: StudioTool[];
-  currentRoot: string;
-  selectedName: string | undefined;
-  onSelect: (name: string) => void;
-}) {
-  const prefix = `${currentRoot}/`;
-  const current = tools.filter((t) => t.path.startsWith(prefix));
-  const others = tools.filter((t) => !t.path.startsWith(prefix));
-  const rowProps = { selectedName, onSelect };
   return (
     <aside className={cn("flex shrink-0 flex-col border-r", PANE_W)}>
       <div className={cn("flex shrink-0 items-center border-b pl-4 pr-2", ROW_H)}>
@@ -111,22 +86,14 @@ export function ToolSidebar({ tools, currentRoot, selectedName, onSelect }: {
         </span>
       </div>
       <ScrollArea className="min-h-0 flex-1">
-        {/* Radix's viewport is a table layout sizing to the widest child;
-            pin the groups to the pane budget so the clamped path column
-            truncates instead of stretching the rows. */}
         <div className={PANE_W}>
-          <Accordion title="Current working dir" defaultOpen>
-            {current.length > 0 ? (
-              <ToolList tools={current} {...rowProps} />
-            ) : (
-              <p className="px-4 pb-3 text-xs text-muted-foreground">No Tools in this root yet.</p>
-            )}
+          <Accordion title="Tools" defaultOpen>
+            <ul className="flex flex-col">
+              {tools.map((t) => (
+                <ToolRow key={t.name} tool={t} selectedName={selectedName} onSelect={onSelect} />
+              ))}
+            </ul>
           </Accordion>
-          {others.length > 0 && (
-            <Accordion title="Other directories" defaultOpen={false}>
-              <ToolList tools={others} {...rowProps} />
-            </Accordion>
-          )}
         </div>
       </ScrollArea>
     </aside>

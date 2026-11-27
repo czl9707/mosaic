@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { ModeToggle } from "../mode-toggle";
 import { cn } from "@/lib/utils";
-import type { LoadedTool } from "mosaic/tool-loading";
+import type { ToolEntry } from "../../tools/registry";
 import { HEADER_H, PANE_W } from "./vars";
 
 // The wordmark is set in mosaic particles: every letter is a 5x5 grid of
@@ -57,7 +57,7 @@ function Wordmark() {
   );
 }
 
-export function StudioHeader({ tool }: { tool?: LoadedTool | undefined }) {
+export function StudioHeader({ tool }: { tool?: ToolEntry | undefined }) {
   return (
     <header className={cn("flex shrink-0 border-b", HEADER_H)}>
       <div className={cn("flex shrink-0 items-center border-r px-4", PANE_W)}>
@@ -79,7 +79,7 @@ export function StudioHeader({ tool }: { tool?: LoadedTool | undefined }) {
               <>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                  <BreadcrumbPage>{tool.displayName}</BreadcrumbPage>
+                  <BreadcrumbPage>{tool.title}</BreadcrumbPage>
                 </BreadcrumbItem>
               </>
             )}
