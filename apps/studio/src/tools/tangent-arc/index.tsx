@@ -224,6 +224,13 @@ export default function TangentArc() {
   const onStagePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const target = e.target as Element;
 
+    const knob = target.closest(".remove-node-knob");
+    if (knob && pathsState.activePathId) {
+      e.preventDefault();
+      unwrapNode(pathsState.activePathId, parseInt(knob.getAttribute("data-node-index") ?? "", 10));
+      return;
+    }
+
     const edgeGroup = target.closest(".elastic-edge-group");
     if (edgeGroup) {
       e.preventDefault();
@@ -337,8 +344,6 @@ export default function TangentArc() {
           selected={selected}
           awaitingNewPathCircle={awaitingNewPathCircle}
           onPointerDown={onStagePointerDown}
-          onPointerMove={() => {}}
-          onPointerUp={() => {}}
           onDoubleClick={onStageDoubleClick}
           stageRef={stageRef}
         />

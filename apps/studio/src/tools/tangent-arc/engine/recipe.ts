@@ -40,9 +40,12 @@ export interface SnapCandidate {
 }
 
 /** Evaluates both CW and CCW wraps of a dragged edge onto `targetCircle` and
- * picks the candidate whose inserted arc midpoint lies nearest the cursor —
- * the drop side decides the wrap direction. Returns null when the target is
- * one of the dragged edge's endpoints or neither candidate compiles. */
+ * stages the direction matching the cursor's half of the target: the circle
+ * is split by the chord parallel to the dragged edge's line, and the cursor's
+ * half (closer to / farther from the edge) stages the candidate whose
+ * inserted arc midpoint lands in that same half. When both midpoints fall in
+ * one half the nearest-to-cursor candidate wins. Returns null when the target
+ * is one of the dragged edge's endpoints or neither candidate compiles. */
 export function evaluateElasticSnap(
   nodes: LoopNode[],
   edgeIndex: number,
@@ -79,6 +82,42 @@ export function evaluateElasticSnap(
     .filter((c): c is SnapCandidate => c !== null);
 
   if (candidates.length === 0) return null;
+
+  const base = compileClosedLoop(nodes, circles);
+  const baseEdge = base.valid ? base.edges[edgeIndex] : undefined;
+  const staged =
+    baseEdge &&
+    candidates.length === 2 &&
+    pickByEdgeHalf(candidates[0], candidates[1], baseEdge.p1, baseEdge.p2, targetCircle, mx, my);
+  if (staged) return staged;
+
   candidates.sort((a, b) => a.distToCursor - b.distToCursor);
   return candidates[0];
+}
+
+/** Returns the candidate whose arc midpoint shares the cursor's half of the
+ * target relative to the dragged edge's line, or null when both midpoints
+ * sit in the same half. */
+function pickByEdgeHalf(
+  a: SnapCandidate,
+  b: SnapCandidate,
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  target: GridCircle,
+  mx: number,
+  my: number,
+): SnapCandidate | null {
+  const ex = p2.x - p1.x;
+  const ey = p2.y - p1.y;
+  const len = Math.hypot(ex, ey);
+  if (len < 1e-9) return null;
+  const nx = -ey / len;
+  const ny = ex / len;
+  const offset = (x: number, y: number) => Math.abs((x - p1.x) * nx + (y - p1.y) * ny);
+  const centerOffset = offset(target.x, target.y);
+  const cursorNear = offset(mx, my) < centerOffset;
+  const aNear = offset(a.arcMidpoint.x, a.arcMidpoint.y) < centerOffset;
+  const bNear = offset(b.arcMidpoint.x, b.arcMidpoint.y) < centerOffset;
+  if (aNear === bNear) return null;
+  return (aNear === cursorNear) ? a : b;
 }

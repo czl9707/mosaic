@@ -1,4 +1,5 @@
-import type { CompiledLoop, GridCircle } from "./engine/loop.ts";
+import { useState } from "react";
+import type { CompiledLoop, GridCircle, LoopArc } from "./engine/loop.ts";
 import { computeGridRules } from "./engine/grid.ts";
 import type { StyledPath } from "./engine/paths-store.ts";
 import type { SnapCandidate } from "./engine/recipe.ts";
@@ -29,8 +30,6 @@ export function Stage({
   selected,
   awaitingNewPathCircle,
   onPointerDown,
-  onPointerMove,
-  onPointerUp,
   onDoubleClick,
   stageRef,
 }: {
@@ -44,14 +43,35 @@ export function Stage({
   selected: { pathId: string; nodeIdx: number } | null;
   awaitingNewPathCircle: boolean;
   onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => void;
-  onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => void;
-  onPointerUp: (e: React.PointerEvent<SVGSVGElement>) => void;
   onDoubleClick: (e: React.MouseEvent<SVGSVGElement>) => void;
   stageRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const activeCompiled = paths.find((p) => p.path.id === activePathId) ?? null;
   const rules = computeGridRules(circles);
   const palette = canvasPalette();
+  const [hoverEdge, setHoverEdge] = useState<number | null>(null);
+  const [hoverCycle, setHoverCycle] = useState<number | null>(null);
+
+  const clearHover = () => {
+    setHoverEdge(null);
+    setHoverCycle(null);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (drag.active) {
+      clearHover();
+      return;
+    }
+    const target = e.target as Element;
+    const edgeGroup = target.closest(".elastic-edge-group");
+    const bead = target.closest(".wrapped-node-bead");
+    const knob = target.closest(".remove-node-knob");
+    const nextEdge = edgeGroup ? Number(edgeGroup.getAttribute("data-edge-index")) : null;
+    const cycleEl = knob ?? bead;
+    const nextCycle = cycleEl ? Number(cycleEl.getAttribute("data-node-index")) : null;
+    if (nextEdge !== hoverEdge) setHoverEdge(nextEdge);
+    if (nextCycle !== hoverCycle) setHoverCycle(nextCycle);
+  };
 
   return (
     <div ref={stageRef} className="relative h-full w-full overflow-hidden">
@@ -61,9 +81,8 @@ export function Stage({
         className="block h-full w-full touch-none"
         style={{ backgroundColor: palette.background }}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={clearHover}
         onDoubleClick={onDoubleClick}
       >
         {/* Layer 1: reference rules, extended to the viewport edges */}
@@ -120,7 +139,8 @@ export function Stage({
           )}
         </g>
 
-        {/* Layer 5: elastic edge hit zones + wrapped node beads */}
+        {/* Layer 5: edge hit zones (hover highlights, press starts editing)
+            and cycle hit zones (hover highlights the wrap, shows remove knob) */}
         <g id="layer-active-handles">
           {activeCompiled &&
             activeCompiled.compiled.valid &&
@@ -129,8 +149,17 @@ export function Stage({
               edge.isCircleRing && edge.circle ? (
                 <g key={`ring${edge.edgeIndex}`} className="elastic-edge-group cursor-grab" data-edge-index={edge.edgeIndex}>
                   <circle cx={edge.circle.x} cy={edge.circle.y} r={edge.circle.r} fill="none" stroke="transparent" strokeWidth={18} />
-                  <circle cx={edge.circle.x + edge.circle.r} cy={edge.circle.y} r={4.5} fill="#ffffff" stroke={palette.accent} strokeWidth={2} />
-                  <circle cx={edge.circle.x - edge.circle.r} cy={edge.circle.y} r={4.5} fill="#ffffff" stroke={palette.accent} strokeWidth={2} />
+                  {hoverEdge === edge.edgeIndex && (
+                    <circle
+                      cx={edge.circle.x}
+                      cy={edge.circle.y}
+                      r={edge.circle.r}
+                      fill="none"
+                      stroke={palette.accent}
+                      strokeWidth={2.5}
+                      pointerEvents="none"
+                    />
+                  )}
                 </g>
               ) : (
                 <g key={`edge${edge.edgeIndex}`} className="elastic-edge-group cursor-grab" data-edge-index={edge.edgeIndex}>
@@ -143,14 +172,18 @@ export function Stage({
                     strokeWidth={18}
                     strokeLinecap="round"
                   />
-                  <circle
-                    cx={(edge.p1.x + edge.p2.x) * 0.5}
-                    cy={(edge.p1.y + edge.p2.y) * 0.5}
-                    r={4.2}
-                    fill="#ffffff"
-                    stroke={palette.accent}
-                    strokeWidth={2}
-                  />
+                  {hoverEdge === edge.edgeIndex && (
+                    <line
+                      x1={edge.p1.x}
+                      y1={edge.p1.y}
+                      x2={edge.p2.x}
+                      y2={edge.p2.y}
+                      stroke={palette.accent}
+                      strokeWidth={3}
+                      strokeLinecap="round"
+                      pointerEvents="none"
+                    />
+                  )}
                 </g>
               ),
             )}
@@ -160,18 +193,51 @@ export function Stage({
             activeCompiled.compiled.arcs.map((arc) => {
               const isSelected =
                 selected?.pathId === activePathId && selected.nodeIdx === arc.nodeIndex;
+              const isHovered = hoverCycle === arc.nodeIndex;
+              // Remove knob floats just outside the wrap midpoint, radially
+              // away from the circle center.
+              const kx = arc.midPoint.x + ((arc.midPoint.x - arc.circle.x) / arc.circle.r) * 18;
+              const ky = arc.midPoint.y + ((arc.midPoint.y - arc.circle.y) / arc.circle.r) * 18;
+              const highlight = cycleHighlightPath(arc);
               return (
-                <circle
-                  key={`bead${arc.nodeIndex}`}
-                  className="wrapped-node-bead cursor-pointer"
-                  data-node-index={arc.nodeIndex}
-                  cx={arc.midPoint.x}
-                  cy={arc.midPoint.y}
-                  r={isSelected ? 5.5 : 3.5}
-                  fill={isSelected ? palette.rope : palette.accent}
-                  stroke="#ffffff"
-                  strokeWidth={1.5}
-                />
+                <g key={`bead${arc.nodeIndex}`}>
+                  <circle
+                    className="wrapped-node-bead cursor-pointer"
+                    data-node-index={arc.nodeIndex}
+                    cx={arc.midPoint.x}
+                    cy={arc.midPoint.y}
+                    r={12}
+                    fill="transparent"
+                  />
+                  {(isSelected || isHovered) && highlight && (
+                    <path
+                      d={highlight}
+                      fill="none"
+                      stroke={isSelected ? palette.rope : palette.accent}
+                      strokeWidth={3}
+                      strokeLinecap="round"
+                      pointerEvents="none"
+                    />
+                  )}
+                  {isSelected && (
+                    <circle
+                      cx={arc.midPoint.x}
+                      cy={arc.midPoint.y}
+                      r={5.5}
+                      fill={palette.rope}
+                      stroke="#ffffff"
+                      strokeWidth={1.5}
+                      pointerEvents="none"
+                    />
+                  )}
+                  {isHovered && (
+                    <g className="remove-node-knob cursor-pointer" data-node-index={arc.nodeIndex}>
+                      <circle cx={kx} cy={ky} r={9} fill="#ffffff" stroke={palette.accent} strokeWidth={1.5} />
+                      <line x1={kx - 3} y1={ky - 3} x2={kx + 3} y2={ky + 3} stroke={palette.accent} strokeWidth={1.75} strokeLinecap="round" pointerEvents="none" />
+                      <line x1={kx + 3} y1={ky - 3} x2={kx - 3} y2={ky + 3} stroke={palette.accent} strokeWidth={1.75} strokeLinecap="round" pointerEvents="none" />
+                    </g>
+                  )}
+                </g>
               );
             })}
         </g>
@@ -256,6 +322,25 @@ export function Stage({
       </svg>
     </div>
   );
+}
+
+/** SVG path along a wrapped cycle's arc on its circle, in the wrap
+ * direction. Null for degenerate arcs (no visible wrap to highlight). */
+function cycleHighlightPath(arc: LoopArc): string | null {
+  const TWO_PI = Math.PI * 2;
+  if (arc.delta < 1e-4 || Math.abs(arc.delta - TWO_PI) < 1e-4) return null;
+  const r = arc.circle.r.toFixed(3);
+  const p1 = {
+    x: (arc.circle.x + arc.circle.r * Math.cos(arc.aIn)).toFixed(3),
+    y: (arc.circle.y + arc.circle.r * Math.sin(arc.aIn)).toFixed(3),
+  };
+  const p2 = {
+    x: (arc.circle.x + arc.circle.r * Math.cos(arc.aOut)).toFixed(3),
+    y: (arc.circle.y + arc.circle.r * Math.sin(arc.aOut)).toFixed(3),
+  };
+  const largeArcFlag = arc.delta > Math.PI ? 1 : 0;
+  const sweepFlag = arc.dir === "CW" ? 1 : 0;
+  return `M ${p1.x} ${p1.y} A ${r} ${r} 0 ${largeArcFlag} ${sweepFlag} ${p2.x} ${p2.y}`;
 }
 
 function PathShape({
