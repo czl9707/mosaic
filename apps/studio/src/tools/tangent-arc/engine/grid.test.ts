@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeGridCircles } from "./grid";
+import { computeGridCircles, computeGridRules } from "./grid";
 
 describe("computeGridCircles", () => {
   it("centers the grid in the viewport", () => {
@@ -37,5 +37,37 @@ describe("computeGridCircles", () => {
       height: 200,
     });
     expect(circles.map((c) => c.key).sort()).toEqual(["0,0", "0,1", "1,0", "1,1"]);
+  });
+
+  it("makes one cell per circle and per gap, boundaries at circle tangent edges", () => {
+    // 3 cols × 2 rows, 100px cells, r = 20 → 5 × 3 cells.
+    // Circle centers at x = 300, 400, 500, y = 150, 250.
+    const circles = computeGridCircles({
+      cols: 3,
+      rows: 2,
+      dx: 100,
+      dy: 100,
+      radius: 20,
+      width: 800,
+      height: 400,
+    });
+    const { xs, ys } = computeGridRules(circles);
+    expect(xs).toEqual([280, 320, 380, 420, 480, 520]);
+    expect(ys).toEqual([130, 170, 230, 270]);
+  });
+
+  it("emits the shared boundary once when the gap cell collapses at r = cell/2", () => {
+    const circles = computeGridCircles({
+      cols: 3,
+      rows: 2,
+      dx: 100,
+      dy: 100,
+      radius: 50,
+      width: 800,
+      height: 400,
+    });
+    const { xs, ys } = computeGridRules(circles);
+    expect(xs).toEqual([250, 350, 450, 550]);
+    expect(ys).toEqual([100, 200, 300]);
   });
 });

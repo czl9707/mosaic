@@ -20,13 +20,14 @@ import {
   togglePathVisible,
   undo,
   updatePathStyle,
+  type PathStyle,
   type PathsState,
   type StyledPath,
 } from "./engine/paths-store.ts";
 import { evaluateElasticSnap } from "./engine/recipe.ts";
 import { compileClosedLoop, type GridCircle, type LoopNode } from "./engine/loop.ts";
 import { computeGridCircles } from "./engine/grid.ts";
-import { presetFor } from "./canvas-theme.ts";
+import { canvasPalette } from "../../components/canvas-theme.ts";
 import { buildExportSvg } from "./export-svg.ts";
 import { PathsSection } from "./paths-section.tsx";
 import { SequenceSectionBody } from "./sequence-section.tsx";
@@ -53,6 +54,12 @@ const DEFAULT_VALUES: StudioValues = {
 /** Blank margin between the circle-grid extents and the canvas border. */
 const CANVAS_MARGIN = 40;
 
+/** Default style for every new path: ink fill and ink stroke from the theme. */
+function pathDefaultStyle(): PathStyle {
+  const ink = canvasPalette().ink;
+  return { fill: ink, fillEnabled: true, stroke: ink, strokeEnabled: true, strokeWidth: 2 };
+}
+
 const IDLE_DRAG: DragState = {
   active: false,
   pathId: null,
@@ -74,7 +81,14 @@ export default function TangentArc() {
 
   const setValue = useCallback(
     <K extends keyof StudioValues>(key: K, value: StudioValues[K]) => {
-      setValues((v) => ({ ...v, [key]: value }));
+      setValues((v) => {
+        const next = { ...v, [key]: value };
+        // A circle must fit its cell: r ≤ min(cellWidth, cellHeight) / 2,
+        // otherwise neighbouring circles overlap and the rules grid breaks.
+        const maxRadius = Math.min(next.cellWidth, next.cellHeight) / 2;
+        next.radius = Math.min(next.radius, maxRadius);
+        return next;
+      });
     },
     [],
   );
@@ -238,7 +252,7 @@ export default function TangentArc() {
       const col = parseInt(starter.getAttribute("data-col") ?? "", 10);
       const row = parseInt(starter.getAttribute("data-row") ?? "", 10);
       const name = `Path ${stateRef.current.pathsState.nextPathNumber}`;
-      setPathsState((ps) => createPath(ps, col, row, presetFor(ps.nextPathNumber)));
+      setPathsState((ps) => createPath(ps, col, row, pathDefaultStyle()));
       toast(`Created ${name} — drag its ring onto another circle to expand`);
       setAwaitingNewPathCircle(false);
       setSelected(null);
@@ -315,8 +329,8 @@ export default function TangentArc() {
         <Stage
           circles={circles}
           showGuides={values.guides}
-          cols={values.columns}
-          rows={values.rows}
+          width={stageSize.width}
+          height={stageSize.height}
           paths={compiledPaths}
           activePathId={pathsState.activePathId}
           drag={drag}
@@ -353,12 +367,13 @@ export default function TangentArc() {
               }}
               onCancelNewPath={() => setAwaitingNewPathCircle(false)}
               onStyleChange={(id, style) => setPathsState((ps) => updatePathStyle(ps, id, style))}
-              onResetShape={() => {
-                if (!activePath) return;
-                const first = activePath.nodes[0];
-                setPathsState((ps) => applyNodes(ps, activePath.id, [{ ...first }, { ...first }]));
+              onResetPath={(id) => {
+                const target = pathsState.paths.find((p) => p.id === id);
+                if (!target) return;
+                const first = target.nodes[0];
+                setPathsState((ps) => applyNodes(ps, id, [{ ...first }, { ...first }]));
                 setSelected(null);
-                toast(`Reset ${activePath.name} to single circle`);
+                toast(`Reset ${target.name} to single circle`);
               }}
             />
           </PanelSection>
@@ -373,7 +388,8 @@ export default function TangentArc() {
               value={values.cellHeight} onChange={(v) => setValue("cellHeight", v)}
             />
             <SliderRow
-              id="radius" label="Circle Radius" min={6} max={64} step={1}
+              id="radius" label="Circle Radius" min={6}
+              max={Math.min(values.cellWidth, values.cellHeight) / 2} step={1}
               value={values.radius} onChange={(v) => setValue("radius", v)}
             />
             <SliderRow

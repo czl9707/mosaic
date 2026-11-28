@@ -1,7 +1,8 @@
 import type { CompiledLoop, GridCircle } from "./engine/loop.ts";
+import { computeGridRules } from "./engine/grid.ts";
 import type { StyledPath } from "./engine/paths-store.ts";
 import type { SnapCandidate } from "./engine/recipe.ts";
-import { CANVAS } from "./canvas-theme.ts";
+import { canvasPalette } from "../../components/canvas-theme.ts";
 
 export interface DragState {
   active: boolean;
@@ -20,8 +21,8 @@ export interface CompiledPath {
 export function Stage({
   circles,
   showGuides,
-  cols,
-  rows,
+  width,
+  height,
   paths,
   activePathId,
   drag,
@@ -35,8 +36,8 @@ export function Stage({
 }: {
   circles: GridCircle[];
   showGuides: boolean;
-  cols: number;
-  rows: number;
+  width: number;
+  height: number;
   paths: CompiledPath[];
   activePathId: string | null;
   drag: DragState;
@@ -48,8 +49,9 @@ export function Stage({
   onDoubleClick: (e: React.MouseEvent<SVGSVGElement>) => void;
   stageRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const highlightCircles = awaitingNewPathCircle || paths.length === 0;
   const activeCompiled = paths.find((p) => p.path.id === activePathId) ?? null;
+  const rules = computeGridRules(circles);
+  const palette = canvasPalette();
 
   return (
     <div ref={stageRef} className="relative h-full w-full overflow-hidden">
@@ -57,55 +59,23 @@ export function Stage({
         id="studio-canvas"
         data-testid="studio-canvas"
         className="block h-full w-full touch-none"
-        style={{
-          backgroundColor: CANVAS.background,
-          backgroundImage: `radial-gradient(${CANVAS.dot} 1.15px, transparent 1.15px)`,
-          backgroundSize: "20px 20px",
-        }}
+        style={{ backgroundColor: palette.background }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onDoubleClick={onDoubleClick}
       >
-        {/* Layer 1: grid centerlines */}
+        {/* Layer 1: reference rules, extended to the viewport edges */}
         <g id="layer-guides">
           {showGuides &&
-            circles.length > 0 &&
-            Array.from({ length: rows }, (_, r) => {
-              const left = circles.find((c) => c.col === 0 && c.row === r);
-              const right = circles.find((c) => c.col === cols - 1 && c.row === r);
-              if (!left || !right) return null;
-              return (
-                <line
-                  key={`h${r}`}
-                  x1={left.x}
-                  y1={left.y}
-                  x2={right.x}
-                  y2={right.y}
-                  stroke={CANVAS.guide}
-                  strokeDasharray="3 3"
-                />
-              );
-            })}
+            rules.xs.map((x) => (
+              <line key={`v${x}`} x1={x} y1={0} x2={x} y2={height} stroke={palette.guide} strokeWidth={1} />
+            ))}
           {showGuides &&
-            circles.length > 0 &&
-            Array.from({ length: cols }, (_, c) => {
-              const top = circles.find((c2) => c2.col === c && c2.row === 0);
-              const bottom = circles.find((c2) => c2.col === c && c2.row === rows - 1);
-              if (!top || !bottom) return null;
-              return (
-                <line
-                  key={`v${c}`}
-                  x1={top.x}
-                  y1={top.y}
-                  x2={bottom.x}
-                  y2={bottom.y}
-                  stroke={CANVAS.guide}
-                  strokeDasharray="3 3"
-                />
-              );
-            })}
+            rules.ys.map((y) => (
+              <line key={`h${y}`} x1={0} y1={y} x2={width} y2={y} stroke={palette.guide} strokeWidth={1} />
+            ))}
         </g>
 
         {/* Layer 2: base matrix circles */}
@@ -116,9 +86,9 @@ export function Stage({
               cx={c.x}
               cy={c.y}
               r={c.r}
-              fill={highlightCircles ? CANVAS.circleHotFill : CANVAS.circleIdleFill}
-              stroke={highlightCircles ? CANVAS.circleHotStroke : CANVAS.circleIdleStroke}
-              strokeWidth={highlightCircles ? 1.5 : 1.15}
+              fill="none"
+              stroke={palette.ink}
+              strokeWidth={1}
             />
           ))}
         </g>
@@ -140,7 +110,7 @@ export function Stage({
               <path
                 d={activeCompiled.compiled.d}
                 fill="none"
-                stroke={CANVAS.accent}
+                stroke={palette.accent}
                 strokeWidth={1.25}
                 strokeDasharray="4 3"
                 opacity={drag.active ? 0.25 : 0.7}
@@ -159,8 +129,8 @@ export function Stage({
               edge.isCircleRing && edge.circle ? (
                 <g key={`ring${edge.edgeIndex}`} className="elastic-edge-group cursor-grab" data-edge-index={edge.edgeIndex}>
                   <circle cx={edge.circle.x} cy={edge.circle.y} r={edge.circle.r} fill="none" stroke="transparent" strokeWidth={18} />
-                  <circle cx={edge.circle.x + edge.circle.r} cy={edge.circle.y} r={4.5} fill="#ffffff" stroke={CANVAS.accent} strokeWidth={2} />
-                  <circle cx={edge.circle.x - edge.circle.r} cy={edge.circle.y} r={4.5} fill="#ffffff" stroke={CANVAS.accent} strokeWidth={2} />
+                  <circle cx={edge.circle.x + edge.circle.r} cy={edge.circle.y} r={4.5} fill="#ffffff" stroke={palette.accent} strokeWidth={2} />
+                  <circle cx={edge.circle.x - edge.circle.r} cy={edge.circle.y} r={4.5} fill="#ffffff" stroke={palette.accent} strokeWidth={2} />
                 </g>
               ) : (
                 <g key={`edge${edge.edgeIndex}`} className="elastic-edge-group cursor-grab" data-edge-index={edge.edgeIndex}>
@@ -178,7 +148,7 @@ export function Stage({
                     cy={(edge.p1.y + edge.p2.y) * 0.5}
                     r={4.2}
                     fill="#ffffff"
-                    stroke={CANVAS.accent}
+                    stroke={palette.accent}
                     strokeWidth={2}
                   />
                 </g>
@@ -198,7 +168,7 @@ export function Stage({
                   cx={arc.midPoint.x}
                   cy={arc.midPoint.y}
                   r={isSelected ? 5.5 : 3.5}
-                  fill={isSelected ? CANVAS.rope : CANVAS.accent}
+                  fill={isSelected ? palette.rope : palette.accent}
                   stroke="#ffffff"
                   strokeWidth={1.5}
                 />
@@ -216,7 +186,7 @@ export function Stage({
                   d={drag.snapped.compiled.d}
                   fill={activeCompiled.path.fillEnabled ? activeCompiled.path.fill : "none"}
                   fillOpacity={0.22}
-                  stroke={CANVAS.accent}
+                  stroke={palette.accent}
                   strokeWidth={2.5}
                   strokeLinejoin="round"
                 />
@@ -225,14 +195,14 @@ export function Stage({
                   cy={drag.snapped.circle.y}
                   r={drag.snapped.circle.r + 4}
                   fill="none"
-                  stroke={CANVAS.accent}
+                  stroke={palette.accent}
                   strokeWidth={2}
                 />
                 <circle
                   cx={drag.snapped.arcMidpoint.x}
                   cy={drag.snapped.arcMidpoint.y}
                   r={5}
-                  fill={CANVAS.rope}
+                  fill={palette.rope}
                   stroke="#ffffff"
                   strokeWidth={1.8}
                 />
@@ -253,13 +223,13 @@ export function Stage({
                     <path
                       d={`M ${anchor1.x} ${anchor1.y} L ${drag.cursorX} ${drag.cursorY} L ${anchor2.x} ${anchor2.y}`}
                       fill="none"
-                      stroke={CANVAS.rope}
+                      stroke={palette.rope}
                       strokeWidth={2.25}
                       strokeDasharray="5 4"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                    <circle cx={drag.cursorX} cy={drag.cursorY} r={5.5} fill={CANVAS.rope} stroke="#ffffff" strokeWidth={2} />
+                    <circle cx={drag.cursorX} cy={drag.cursorY} r={5.5} fill={palette.rope} stroke="#ffffff" strokeWidth={2} />
                   </>
                 );
               })()

@@ -1,6 +1,6 @@
-import { Eye, EyeOff, Trash2 } from "lucide-react";
+import { Eye, EyeOff, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ColorSwatch, SliderRow } from "../../components/panel-kit.tsx";
+import { SliderRow, SwatchRow } from "../../components/panel-kit.tsx";
 import { cn } from "@/lib/utils";
 import type { StyledPath } from "./engine/paths-store.ts";
 
@@ -14,7 +14,7 @@ export function PathsSection({
   onNewPath,
   onCancelNewPath,
   onStyleChange,
-  onResetShape,
+  onResetPath,
 }: {
   paths: StyledPath[];
   activePathId: string | null;
@@ -25,7 +25,7 @@ export function PathsSection({
   onNewPath: () => void;
   onCancelNewPath: () => void;
   onStyleChange: (id: string, style: Partial<StyledPath>) => void;
-  onResetShape: () => void;
+  onResetPath: (id: string) => void;
 }) {
   const active = paths.find((p) => p.id === activePathId) ?? null;
 
@@ -85,6 +85,19 @@ export function PathsSection({
                     variant="ghost"
                     size="icon"
                     className="size-6"
+                    title="Reset to single circle"
+                    disabled={p.nodes.length <= 2}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onResetPath(p.id);
+                    }}
+                  >
+                    <RotateCcw className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-6"
                     title={p.visible ? "Hide Path" : "Show Path"}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -114,53 +127,19 @@ export function PathsSection({
 
       {active && (
         <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold">{active.name} Style</span>
-            <button
-              className="text-[11px] text-destructive hover:underline"
-              onClick={onResetShape}
-            >
-              Reset Shape
-            </button>
-          </div>
+          <span className="text-xs font-semibold">{active.name} Style</span>
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Fill</span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                className={cn("h-7 px-2 text-[11px]", active.fillEnabled && "border-primary/60 bg-primary/10")}
-                onClick={() => onStyleChange(active.id, { fillEnabled: !active.fillEnabled })}
-              >
-                {active.fillEnabled ? "Solid" : "None"}
-              </Button>
-              <ColorSwatch
-                className="h-7"
-                value={active.fill}
-                onChange={(v) => onStyleChange(active.id, { fill: v, fillEnabled: true })}
-              />
-            </div>
-          </div>
+          <SwatchRow
+            id="fill" label="Fill"
+            value={active.fill}
+            onChange={(v) => onStyleChange(active.id, { fill: v, fillEnabled: true })}
+          />
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Stroke</span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                className={cn("h-7 px-2 text-[11px]", active.strokeEnabled && "border-primary/60 bg-primary/10")}
-                onClick={() => onStyleChange(active.id, { strokeEnabled: !active.strokeEnabled })}
-              >
-                {active.strokeEnabled ? "On" : "Off"}
-              </Button>
-              <ColorSwatch
-                className="h-7"
-                value={active.stroke}
-                onChange={(v) => onStyleChange(active.id, { stroke: v, strokeEnabled: true })}
-              />
-            </div>
-          </div>
+          <SwatchRow
+            id="stroke" label="Stroke"
+            value={active.stroke}
+            onChange={(v) => onStyleChange(active.id, { stroke: v, strokeEnabled: true })}
+          />
 
           <SliderRow
             id="strokeWidth"

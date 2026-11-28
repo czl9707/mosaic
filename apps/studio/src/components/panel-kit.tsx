@@ -159,3 +159,23 @@ export function ColorSwatch({
     </Popover>
   );
 }
+
+/** Labeled color swatch: label line on top, full swatch control below. */
+export function SwatchRow({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div data-control-id={id} className="flex flex-col gap-2">
+      <Label className="text-xs">{label}</Label>
+      <ColorSwatch value={value} onChange={onChange} />
+    </div>
+  );
+}
