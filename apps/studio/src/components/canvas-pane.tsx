@@ -8,9 +8,6 @@ const ZOOM_STEP = 1.25;
 
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
-/** Blank margin between the circle-grid extents and the canvas border. */
-export const CANVAS_MARGIN = 40;
-
 /**
  * The canvas box wraps the drawing content at its natural size (scaled down
  * to fit the pane when needed, centered otherwise); zoom scales it visually

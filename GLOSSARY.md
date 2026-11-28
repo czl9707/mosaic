@@ -7,7 +7,7 @@ An open, local-first studio where a coding agent builds small parametric visual 
 ### Artifacts
 
 **Tool**:
-A small parametric visual program: a bundled folder under `apps/studio/src/tools/` that owns its state, its engine modules, its tests, and its panel. The unit users create, tune, and share.
+A small parametric visual program: a bundled folder under `apps/studio/src/tools/` that owns its state, its engine modules, its tests, and its panel composition. The unit users create, tune, and share.
 _Avoid_: project (overloaded), app, brik
 
 **Preset**:
@@ -17,7 +17,7 @@ _Avoid_: profile, save state
 ### System parts
 
 **Contract**:
-The rules Tool code must obey: a bundled folder under `apps/studio/src/tools/`, one default-exported page component, all state and engine logic owned by the folder, the panel composed from `libs/ui` into accordion sections.
+The rules Tool code must obey: a bundled folder under `apps/studio/src/tools/`, one default-exported page component, all state and engine logic owned by the folder, the panel composed from the shared panel kit and `libs/ui` into accordion sections.
 _Avoid_: convention, guidelines
 
 **Registry**:
@@ -25,11 +25,15 @@ The bundled tool registry (`apps/studio/src/tools/registry.ts`): one `{ name, ti
 _Avoid_: loader, plugin list, bookmarks
 
 **Panel**:
-A Tool's right sidebar, hand-composed in its `panel.tsx` from `libs/ui` components into accordion sections; `tangent-arc/panel.tsx` (`Sidebar`, `PanelSection`, `SliderRow`, `ToggleRow`, `ColorSwatch`) is the pattern. Sections are the first-class citizen; nothing renders outside one.
+A Tool's right sidebar, hand-composed by the tool from the shared panel kit (`apps/studio/src/components/panel-kit.tsx`: `Sidebar`, `PanelSection`, `SliderRow`, `ToggleRow`, `ColorSwatch`) plus tool-owned section components, into accordion sections. Sections are the first-class citizen; nothing renders outside one.
 _Avoid_: inspector, drawer, form
 
+**Panel kit**:
+The shared control components every Tool composes its Panel from: `Sidebar`, `PanelSection`, `SliderRow`, `ToggleRow`, `ColorSwatch`, in `apps/studio/src/components/panel-kit.tsx`. Tools add their own sections on top; control logic never moves into the kit.
+_Avoid_: control panel (the retired Manifest-era renderer), form kit
+
 **Shell**:
-The shared chrome around every Tool: the header, the left sidebar's Tools list, and the canvas-pane pattern (a bordered box wrapping the tool's drawing surface, letterboxed in the app zone). A Tool renders inside it and owns everything below the header.
+The shared chrome around every Tool: the header, the left sidebar's Tools list, and the canvas pane (`apps/studio/src/components/canvas-pane.tsx`: a bordered box wrapping the tool's drawing surface, letterboxed in the app zone). A Tool renders inside it and owns everything below the header.
 _Avoid_: frame, layout
 
 ### Operations

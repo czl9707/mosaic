@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CanvasPane } from "../../components/canvas-pane.tsx";
 import {
   PanelSection,
   Sidebar,
   SliderRow,
   ToggleRow,
-} from "./panel.tsx";
+} from "../../components/panel-kit.tsx";
 import {
   applyNodes,
   clearAllPaths,
@@ -27,7 +28,6 @@ import { compileClosedLoop, type GridCircle, type LoopNode } from "./engine/loop
 import { computeGridCircles } from "./engine/grid.ts";
 import { presetFor } from "./canvas-theme.ts";
 import { buildExportSvg } from "./export-svg.ts";
-import { CanvasPane, CANVAS_MARGIN } from "./canvas-pane.tsx";
 import { PathsSection } from "./paths-section.tsx";
 import { SequenceSectionBody } from "./sequence-section.tsx";
 import { Stage, type CompiledPath, type DragState } from "./stage.tsx";
@@ -49,6 +49,9 @@ const DEFAULT_VALUES: StudioValues = {
   rows: 6,
   guides: true,
 };
+
+/** Blank margin between the circle-grid extents and the canvas border. */
+const CANVAS_MARGIN = 40;
 
 const IDLE_DRAG: DragState = {
   active: false,

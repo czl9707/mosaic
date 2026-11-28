@@ -8,15 +8,15 @@ How the Studio runs: launching, the workspace it lives in, the tool authoring pa
 
 ## 2. Workspace layout (pnpm monorepo)
 
-- **`apps/studio`** — the app: `index.html`, Vite config, the shell (`src/components/layout/`: the header, the left sidebar with the Tools list), and the bundled tool registry (`src/tools/registry.ts`).
+- **`apps/studio`** — the app: `index.html`, Vite config, the shell (`src/components/layout/`: the header, the left sidebar with the Tools list), the shared tool surfaces (`src/components/panel-kit.tsx` for panel controls, `src/components/canvas-pane.tsx` for the zoom/fit canvas box), and the bundled tool registry (`src/tools/registry.ts`).
 - **`libs/ui`** — vendored and generated UI only: shadcn components, the vendored Kibo color picker, hooks, and the `cn` helper. No app logic, no pages — anything app-specific lives in `apps/studio`.
 - The future hosted platform app gets its own app directory when platform work starts.
 
 ## 3. Tool authoring
 
 - A Tool is a bundled folder under `apps/studio/src/tools/`, listed in `src/tools/registry.ts` as `{ name, title, Component }`; `Component` lazy-loads the folder's default export onto its `/tools/<name>` route.
-- The folder owns everything about the Tool: its state, its engine modules and their tests, and its canvas and panel components. The first Tool is `tangent-arc`, a bitangent circle-path editor.
-- `panel.tsx` composes `libs/ui` primitives (Accordion, Slider, Switch, ColorPicker) into the right sidebar: `Sidebar` is the scroller, every control lives inside a `PanelSection` accordion section, and `SliderRow`, `ToggleRow`, and `ColorSwatch` are the row kit. `tangent-arc/panel.tsx` is the pattern to copy.
+- The folder owns everything about the Tool's logic: its state, its engine modules and their tests, and its canvas content and panel sections. Shared surfaces stay shared: the tool composes its right sidebar from the panel kit (`Sidebar`, `PanelSection`, `SliderRow`, `ToggleRow`, `ColorSwatch` in `src/components/panel-kit.tsx`) and wraps its drawing surface in `CanvasPane` (`src/components/canvas-pane.tsx`). The first Tool is `tangent-arc`, a bitangent circle-path editor; its `index.tsx` composition is the pattern to copy.
+- Every control lives inside a `PanelSection` accordion section; sections are the first-class citizen, and tool-specific sections (like tangent-arc's `PathsSection`) stay in the tool folder.
 - Tests and checks run per app: `pnpm test`, `pnpm typecheck`, and `pnpm build` inside `apps/studio`.
 
 ## 4. Layout sizing

@@ -1,7 +1,6 @@
 import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ColorSwatch } from "./panel.tsx";
-import { Slider } from "@/components/ui/slider";
+import { ColorSwatch, SliderRow } from "../../components/panel-kit.tsx";
 import { cn } from "@/lib/utils";
 import type { StyledPath } from "./engine/paths-store.ts";
 
@@ -163,19 +162,15 @@ export function PathsSection({
             </div>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Stroke Width</span>
-              <span className="font-mono text-xs">{active.strokeWidth}px</span>
-            </div>
-            <Slider
-              min={0.5}
-              max={16}
-              step={0.5}
-              value={[active.strokeWidth]}
-              onValueChange={(v) => onStyleChange(active.id, { strokeWidth: v[0], strokeEnabled: true })}
-            />
-          </div>
+          <SliderRow
+            id="strokeWidth"
+            label="Stroke Width"
+            min={0.5}
+            max={16}
+            step={0.5}
+            value={active.strokeWidth}
+            onChange={(v) => onStyleChange(active.id, { strokeWidth: v, strokeEnabled: true })}
+          />
         </div>
       )}
     </div>
