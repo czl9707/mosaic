@@ -3,7 +3,12 @@ import type { CompiledLoop, GridCircle, LoopArc } from "./engine/loop.ts";
 import { computeGridRules } from "./engine/grid.ts";
 import type { StyledPath } from "./engine/paths-store.ts";
 import type { SnapCandidate } from "./engine/recipe.ts";
-import { canvasPalette } from "../../components/canvas-theme.ts";
+import {
+  computeHairlineMarks,
+  HAIRLINE_KNOB_R,
+  type HairlineMark,
+} from "./hairline.ts";
+import { canvasPalette, type CanvasPalette } from "../../components/canvas-theme.ts";
 
 export interface DragState {
   active: boolean;
@@ -29,6 +34,7 @@ export function Stage({
   drag,
   selected,
   awaitingNewPathCircle,
+  draftHairline,
   onPointerDown,
   onDoubleClick,
   stageRef,
@@ -42,6 +48,7 @@ export function Stage({
   drag: DragState;
   selected: { pathId: string; nodeIdx: number } | null;
   awaitingNewPathCircle: boolean;
+  draftHairline: boolean;
   onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => void;
   onDoubleClick: (e: React.MouseEvent<SVGSVGElement>) => void;
   stageRef: React.RefObject<HTMLDivElement | null>;
@@ -49,6 +56,9 @@ export function Stage({
   const activeCompiled = paths.find((p) => p.path.id === activePathId) ?? null;
   const rules = computeGridRules(circles);
   const palette = canvasPalette();
+  const hairlineMarks = draftHairline
+    ? computeHairlineMarks(paths.map((p) => p.path.nodes), circles)
+    : [];
   const [hoverEdge, setHoverEdge] = useState<number | null>(null);
   const [hoverCycle, setHoverCycle] = useState<number | null>(null);
 
@@ -139,7 +149,15 @@ export function Stage({
           )}
         </g>
 
-        {/* Layer 5: edge hit zones (hover highlights, press starts editing)
+        {/* Layer 5: draft hairlines — construction circles, center marks and
+            numbered leader lines, drawn over the fills like a drafting overlay */}
+        <g id="layer-draft-hairlines" pointerEvents="none">
+          {hairlineMarks.map((mark) => (
+            <HairlineMarkShape key={`hl${mark.circle.key}`} mark={mark} palette={palette} />
+          ))}
+        </g>
+
+        {/* Layer 6: edge hit zones (hover highlights, press starts editing)
             and cycle hit zones (hover highlights the wrap, shows remove knob) */}
         <g id="layer-active-handles">
           {activeCompiled &&
@@ -242,7 +260,7 @@ export function Stage({
             })}
         </g>
 
-        {/* Layer 6: live elastic rope drag preview */}
+        {/* Layer 7: live elastic rope drag preview */}
         <g id="layer-drag-preview" pointerEvents="none">
           {drag.active &&
             activeCompiled &&
@@ -302,7 +320,7 @@ export function Stage({
             ))}
         </g>
 
-        {/* Layer 7: starter-circle hit targets */}
+        {/* Layer 8: starter-circle hit targets */}
         <g id="layer-circle-targets">
           {!drag.active &&
             (awaitingNewPathCircle || paths.length === 0) &&
@@ -321,6 +339,42 @@ export function Stage({
         </g>
       </svg>
     </div>
+  );
+}
+
+function HairlineMarkShape({
+  mark,
+  palette,
+}: {
+  mark: HairlineMark;
+  palette: CanvasPalette;
+}) {
+  const hair = {
+    stroke: palette.ink,
+    strokeOpacity: 0.4,
+    strokeWidth: 0.75,
+  };
+  const rimX = mark.circle.x + Math.cos(mark.angle) * mark.circle.r;
+  const rimY = mark.circle.y + Math.sin(mark.angle) * mark.circle.r;
+  return (
+    <g>
+      <circle cx={mark.circle.x} cy={mark.circle.y} r={mark.circle.r} fill="none" {...hair} />
+      <line x1={mark.circle.x - 3} y1={mark.circle.y} x2={mark.circle.x + 3} y2={mark.circle.y} {...hair} />
+      <line x1={mark.circle.x} y1={mark.circle.y - 3} x2={mark.circle.x} y2={mark.circle.y + 3} {...hair} />
+      <line x1={rimX} y1={rimY} x2={mark.lineEnd.x} y2={mark.lineEnd.y} {...hair} />
+      <circle cx={mark.knobCenter.x} cy={mark.knobCenter.y} r={HAIRLINE_KNOB_R} fill={palette.background} {...hair} />
+      <text
+        x={mark.knobCenter.x}
+        y={mark.knobCenter.y}
+        fontSize={6.5}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill={palette.ink}
+        fillOpacity={0.6}
+      >
+        {mark.index}
+      </text>
+    </g>
   );
 }
 

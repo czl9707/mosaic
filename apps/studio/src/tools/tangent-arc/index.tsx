@@ -40,6 +40,7 @@ type StudioValues = {
   columns: number;
   rows: number;
   guides: boolean;
+  draftHairline: boolean;
 };
 
 const DEFAULT_VALUES: StudioValues = {
@@ -49,6 +50,7 @@ const DEFAULT_VALUES: StudioValues = {
   columns: 5,
   rows: 6,
   guides: true,
+  draftHairline: true,
 };
 
 /** Blank margin between the circle-grid extents and the canvas border. */
@@ -312,12 +314,12 @@ export default function TangentArc() {
   }, [selected, unwrapNode]);
 
   const doExport = useCallback(() => {
-    const { pathsState: ps, circles: cs } = stateRef.current;
+    const { pathsState: ps, circles: cs, values: vals } = stateRef.current;
     if (cs.length === 0 || ps.paths.length === 0) {
       toast("Nothing to export yet");
       return;
     }
-    const svg = buildExportSvg(ps.paths, cs);
+    const svg = buildExportSvg(ps.paths, cs, vals.draftHairline);
     const blob = new Blob([svg], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -343,6 +345,7 @@ export default function TangentArc() {
           drag={drag}
           selected={selected}
           awaitingNewPathCircle={awaitingNewPathCircle}
+          draftHairline={values.draftHairline}
           onPointerDown={onStagePointerDown}
           onDoubleClick={onStageDoubleClick}
           stageRef={stageRef}
@@ -411,6 +414,10 @@ export default function TangentArc() {
             <ToggleRow
               id="guides" label="Guides" checked={values.guides}
               onChange={(v) => setValue("guides", v)}
+            />
+            <ToggleRow
+              id="draftHairline" label="Draft Hairline" checked={values.draftHairline}
+              onChange={(v) => setValue("draftHairline", v)}
             />
           </PanelSection>
 
