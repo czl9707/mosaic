@@ -3,6 +3,7 @@ packages:
   - apps/studio
 allowBuilds:
   esbuild: true
+  workerd: true
 # jest-dom does not declare its vitest peer, so its `expect.extend` resolves
 # through the hoisted store and can hit another workspace package's vitest.
 packageExtensions:

@@ -4,3 +4,4 @@ dist/
 .smoke/
 .scratch/
 .claude/
+*.tsbuildinfo

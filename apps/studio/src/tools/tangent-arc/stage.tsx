@@ -3,7 +3,8 @@ import type { CompiledLoop, GridCircle, LoopArc } from "./engine/loop.ts";
 import { computeGridRules } from "./engine/grid.ts";
 import type { StyledPath } from "./engine/paths-store.ts";
 import type { SnapCandidate } from "./engine/recipe.ts";
-import { canvasPalette } from "../../components/canvas-theme.ts";
+import { BUBBLE_R, type PathReference } from "./reference.ts";
+import { resolveInk, type CanvasPalette } from "../../components/canvas-theme.ts";
 
 export interface DragState {
   active: boolean;
@@ -24,11 +25,16 @@ export function Stage({
   showGuides,
   width,
   height,
+  palette,
   paths,
   activePathId,
   drag,
   selected,
   awaitingNewPathCircle,
+  references,
+  draftHairline,
+  referenceBubbles,
+  hairlineColor,
   onPointerDown,
   onDoubleClick,
   stageRef,
@@ -37,18 +43,22 @@ export function Stage({
   showGuides: boolean;
   width: number;
   height: number;
+  palette: CanvasPalette;
   paths: CompiledPath[];
   activePathId: string | null;
   drag: DragState;
   selected: { pathId: string; nodeIdx: number } | null;
   awaitingNewPathCircle: boolean;
+  references: { pathId: string; reference: PathReference | null }[];
+  draftHairline: boolean;
+  referenceBubbles: boolean;
+  hairlineColor: string;
   onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => void;
   onDoubleClick: (e: React.MouseEvent<SVGSVGElement>) => void;
   stageRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const activeCompiled = paths.find((p) => p.path.id === activePathId) ?? null;
   const rules = computeGridRules(circles);
-  const palette = canvasPalette();
   const [hoverEdge, setHoverEdge] = useState<number | null>(null);
   const [hoverCycle, setHoverCycle] = useState<number | null>(null);
 
@@ -97,19 +107,20 @@ export function Stage({
             ))}
         </g>
 
-        {/* Layer 2: base matrix circles */}
+        {/* Layer 2: base matrix circles, part of the Guides toggle */}
         <g id="layer-grid-circles">
-          {circles.map((c) => (
-            <circle
-              key={c.key}
-              cx={c.x}
-              cy={c.y}
-              r={c.r}
-              fill="none"
-              stroke={palette.ink}
-              strokeWidth={1}
-            />
-          ))}
+          {showGuides &&
+            circles.map((c) => (
+              <circle
+                key={c.key}
+                cx={c.x}
+                cy={c.y}
+                r={c.r}
+                fill="none"
+                stroke={palette.ink}
+                strokeWidth={1}
+              />
+            ))}
         </g>
 
         {/* Layer 3: inactive closed paths */}
@@ -138,6 +149,71 @@ export function Stage({
             </>
           )}
         </g>
+
+        {/* Layer 4b: draft hairlines and reference bubbles, drawn over the
+            fills so the construction lines read through them */}
+        {(draftHairline || referenceBubbles) && (
+          <g id="layer-reference" pointerEvents="none">
+            {references.map(({ pathId, reference }) =>
+              reference ? (
+                <g
+                  key={pathId}
+                  stroke={hairlineColor}
+                  strokeOpacity={0.55}
+                  strokeWidth={0.75}
+                  fill="none"
+                >
+                  {draftHairline && (
+                    <>
+                      {reference.cycles.map((c) => (
+                        <g key={`cycle${c.index}`}>
+                          <circle cx={c.circle.x} cy={c.circle.y} r={c.circle.r} />
+                          <line x1={c.circle.x - 3} y1={c.circle.y} x2={c.circle.x + 3} y2={c.circle.y} />
+                          <line x1={c.circle.x} y1={c.circle.y - 3} x2={c.circle.x} y2={c.circle.y + 3} />
+                        </g>
+                      ))}
+                      {reference.links.map((l, i) => (
+                        <line key={`link${i}`} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
+                      ))}
+                    </>
+                  )}
+                  {referenceBubbles && (
+                    <>
+                      {reference.bubbles.map((b) => {
+                        const dx = b.center.x - b.from.x;
+                        const dy = b.center.y - b.from.y;
+                        const len = Math.hypot(dx, dy);
+                        const stop = len - BUBBLE_R;
+                        return (
+                          <g key={`bubble${b.index}`}>
+                            <line
+                              x1={b.from.x}
+                              y1={b.from.y}
+                              x2={b.from.x + (dx / len) * stop}
+                              y2={b.from.y + (dy / len) * stop}
+                            />
+                            <circle cx={b.center.x} cy={b.center.y} r={BUBBLE_R} />
+                            <text
+                              x={b.center.x}
+                              y={b.center.y}
+                              fontSize={4.5}
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              fill={hairlineColor}
+                              stroke="none"
+                            >
+                              {b.index}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </>
+                  )}
+                </g>
+              ) : null,
+            )}
+          </g>
+        )}
 
         {/* Layer 5: edge hit zones (hover highlights, press starts editing)
             and cycle hit zones (hover highlights the wrap, shows remove knob) */}
@@ -356,9 +432,9 @@ function PathShape({
     <path
       data-select-path={path.id}
       d={compiled.d}
-      fill={path.fillEnabled ? path.fill : "none"}
+      fill={path.fillEnabled ? resolveInk(path.fill) : "none"}
       fillRule="nonzero"
-      stroke={path.strokeEnabled ? path.stroke : "none"}
+      stroke={path.strokeEnabled ? resolveInk(path.stroke) : "none"}
       strokeWidth={path.strokeEnabled ? path.strokeWidth : 0}
       strokeLinecap="round"
       strokeLinejoin="round"

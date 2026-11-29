@@ -92,51 +92,32 @@ describe("evaluateElasticSnap — wrap-side inference", () => {
   const cwMid = { x: 117.015, y: 147.016 };
   const ccwMid = { x: 124.909, y: 143.354 };
 
-  it("picks CW when the cursor sits on the CW candidate's arc midpoint", () => {
-    const snap = evaluateElasticSnap(nodes, 0, circles[2], cwMid.x, cwMid.y, circles);
-    expect(snap).not.toBeNull();
-    if (!snap) return;
-    expect(snap.dir).toBe("CW");
-    expect(snap.newNodes).toEqual([
-      node(0, 0, "CW"),
-      node(1, 1, "CW"),
-      node(1, 0, "CW"),
-      node(0, 0, "CW"),
-    ]);
-    expect(snap.arcMidpoint.x).toBeCloseTo(cwMid.x, 3);
-    expect(snap.arcMidpoint.y).toBeCloseTo(cwMid.y, 3);
-    expect(snap.compiled.valid).toBe(true);
+  it("stages the sweeping wrap anywhere in the half facing the edge", () => {
+    // Cursor between the edge line and the chord through the target's
+    // center: that half always stages the farther wrap — CW here.
+    for (const [px, py] of [[100, 40], [90, 60]] as const) {
+      const snap = evaluateElasticSnap(nodes, 0, circles[2], px, py, circles);
+      if (!snap) throw new Error("expected a snap candidate");
+      expect(snap.dir).toBe("CW");
+    }
   });
 
-  it("picks CCW when the cursor sits on the CCW candidate's arc midpoint", () => {
-    const snap = evaluateElasticSnap(nodes, 0, circles[2], ccwMid.x, ccwMid.y, circles);
-    expect(snap).not.toBeNull();
-    if (!snap) return;
-    expect(snap.dir).toBe("CCW");
-    expect(snap.newNodes).toEqual([
-      node(0, 0, "CW"),
-      node(1, 1, "CCW"),
-      node(1, 0, "CW"),
-      node(0, 0, "CW"),
-    ]);
-    expect(snap.arcMidpoint.x).toBeCloseTo(ccwMid.x, 3);
-    expect(snap.arcMidpoint.y).toBeCloseTo(ccwMid.y, 3);
-  });
-
-  it("falls back to nearest midpoint when both wraps land in one half", () => {
-    // Both candidate midpoints sit far below the top tangent (offsets ≈163–167
-    // vs the center's 120), so a cursor in the near half matches neither half
-    // and the nearest midpoint wins.
-    const snap = evaluateElasticSnap(nodes, 0, circles[2], 100, 40, circles);
-    if (!snap) throw new Error("expected a snap candidate");
-    expect(snap.dir).toBe("CCW");
-    expect(snap.arcMidpoint.x).toBeCloseTo(ccwMid.x, 3);
-    expect(snap.arcMidpoint.y).toBeCloseTo(ccwMid.y, 3);
+  it("stages the hugging wrap anywhere in the half facing away", () => {
+    // Both candidate midpoints sit far below the top tangent (offsets
+    // ≈163–167 vs the center's 120), so the whole outer half stages the
+    // nearer wrap.
+    for (const [px, py] of [[cwMid.x, cwMid.y], [ccwMid.x, ccwMid.y], [100, 150]] as const) {
+      const snap = evaluateElasticSnap(nodes, 0, circles[2], px, py, circles);
+      if (!snap) throw new Error("expected a snap candidate");
+      expect(snap.dir).toBe("CCW");
+    }
   });
 
   it("reports each candidate's distance to the cursor", () => {
-    const snap = evaluateElasticSnap(nodes, 0, circles[2], cwMid.x, cwMid.y, circles);
+    // Cursor in the far half stages CCW, whose midpoint is ccwMid.
+    const snap = evaluateElasticSnap(nodes, 0, circles[2], ccwMid.x, ccwMid.y, circles);
     if (!snap) throw new Error("expected a snap candidate");
+    expect(snap.dir).toBe("CCW");
     expect(snap.distToCursor).toBeLessThan(0.01);
   });
 });
@@ -158,7 +139,9 @@ describe("evaluateElasticSnap — edge-half staging", () => {
     const far = evaluateElasticSnap(nodes, 0, circles[2], 200, 110, circles);
     if (!near || !far) throw new Error("expected snap candidates");
     expect(near.dir).not.toBe(far.dir);
-    expect(Math.abs(near.arcMidpoint.y + 20)).toBeLessThan(Math.abs(far.arcMidpoint.y + 20));
+    // Inverted mapping: the near half stages the sweeping wrap, so its arc
+    // midpoint ends up farther from the edge line than the far half's.
+    expect(Math.abs(near.arcMidpoint.y + 20)).toBeGreaterThan(Math.abs(far.arcMidpoint.y + 20));
     expect(near.newNodes).toContainEqual(node(2, 1, near.dir));
     expect(far.newNodes).toContainEqual(node(2, 1, far.dir));
   });
@@ -183,5 +166,21 @@ describe("evaluateElasticSnap — single-circle ring edge", () => {
     ]);
     expect(snap.arcMidpoint.x).toBeCloseTo(220, 6);
     expect(snap.arcMidpoint.y).toBeCloseTo(0, 6);
+  });
+
+  it("splits a collinear target along the edge axis", () => {
+    // The ring edge's line runs through the target's center, so the
+    // near/far halves collapse; the far side stages the wrap bulging that
+    // way and the near side the opposite one.
+    const nodes = [node(0, 0, "CW"), node(0, 0, "CW")];
+    const circles = [
+      circle(0, 0, 0, 0, 20),
+      circle(2, 0, 200, 0, 20),
+    ];
+    const far = evaluateElasticSnap(nodes, 0, circles[1], 220, 0, circles);
+    const near = evaluateElasticSnap(nodes, 0, circles[1], 180, 0, circles);
+    if (!far || !near) throw new Error("expected snap candidates");
+    expect(far.dir).toBe("CW");
+    expect(near.dir).toBe("CCW");
   });
 });

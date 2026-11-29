@@ -7,6 +7,7 @@ import {
   PanelSection,
   Sidebar,
   SliderRow,
+  SwatchRow,
   ToggleRow,
 } from "../../components/panel-kit.tsx";
 import {
@@ -27,7 +28,8 @@ import {
 import { evaluateElasticSnap } from "./engine/recipe.ts";
 import { compileClosedLoop, type GridCircle, type LoopNode } from "./engine/loop.ts";
 import { computeGridCircles } from "./engine/grid.ts";
-import { canvasPalette } from "../../components/canvas-theme.ts";
+import { computePathReference, type PathReference } from "./reference.ts";
+import { THEME_INK, useCanvasPalette } from "../../components/canvas-theme.ts";
 import { buildExportSvg } from "./export-svg.ts";
 import { PathsSection } from "./paths-section.tsx";
 import { SequenceSectionBody } from "./sequence-section.tsx";
@@ -40,6 +42,9 @@ type StudioValues = {
   columns: number;
   rows: number;
   guides: boolean;
+  draftHairline: boolean;
+  referenceBubbles: boolean;
+  hairlineColor: string;
 };
 
 const DEFAULT_VALUES: StudioValues = {
@@ -49,15 +54,18 @@ const DEFAULT_VALUES: StudioValues = {
   columns: 5,
   rows: 6,
   guides: true,
+  draftHairline: true,
+  referenceBubbles: true,
+  hairlineColor: "#8a8a8a",
 };
 
 /** Blank margin between the circle-grid extents and the canvas border. */
 const CANVAS_MARGIN = 40;
 
-/** Default style for every new path: ink fill and ink stroke from the theme. */
+/** Default style for every new path: theme ink for fill and stroke, so the
+ * paths keep following the theme until a color is picked. */
 function pathDefaultStyle(): PathStyle {
-  const ink = canvasPalette().ink;
-  return { fill: ink, fillEnabled: true, stroke: ink, strokeEnabled: true, strokeWidth: 2 };
+  return { fill: THEME_INK, fillEnabled: true, stroke: THEME_INK, strokeEnabled: true, strokeWidth: 2 };
 }
 
 const IDLE_DRAG: DragState = {
@@ -78,6 +86,7 @@ export default function TangentArc() {
   const dragRef = useRef<DragState>(IDLE_DRAG);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
+  const palette = useCanvasPalette();
 
   const setValue = useCallback(
     <K extends keyof StudioValues>(key: K, value: StudioValues[K]) => {
@@ -119,6 +128,14 @@ export default function TangentArc() {
   );
 
   const activePath = pathsState.paths.find((p) => p.id === pathsState.activePathId) ?? null;
+
+  const references = useMemo<{ pathId: string; reference: PathReference | null }[]>(
+    () =>
+      pathsState.paths
+        .filter((path) => path.visible && path.nodes.length >= 2)
+        .map((path) => ({ pathId: path.id, reference: computePathReference(path.nodes, circles) })),
+    [pathsState.paths, circles],
+  );
 
   // The canvas box wraps the grid's extents plus a blank margin.
   const contentSize = useMemo(
@@ -312,12 +329,16 @@ export default function TangentArc() {
   }, [selected, unwrapNode]);
 
   const doExport = useCallback(() => {
-    const { pathsState: ps, circles: cs } = stateRef.current;
+    const { pathsState: ps, circles: cs, values: vals } = stateRef.current;
     if (cs.length === 0 || ps.paths.length === 0) {
       toast("Nothing to export yet");
       return;
     }
-    const svg = buildExportSvg(ps.paths, cs);
+    const svg = buildExportSvg(ps.paths, cs, {
+      draftHairline: vals.draftHairline,
+      referenceBubbles: vals.referenceBubbles,
+      hairlineColor: vals.hairlineColor,
+    });
     const blob = new Blob([svg], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -338,11 +359,16 @@ export default function TangentArc() {
           showGuides={values.guides}
           width={stageSize.width}
           height={stageSize.height}
+          palette={palette}
           paths={compiledPaths}
           activePathId={pathsState.activePathId}
           drag={drag}
           selected={selected}
           awaitingNewPathCircle={awaitingNewPathCircle}
+          references={references}
+          draftHairline={values.draftHairline}
+          referenceBubbles={values.referenceBubbles}
+          hairlineColor={values.hairlineColor}
           onPointerDown={onStagePointerDown}
           onDoubleClick={onStageDoubleClick}
           stageRef={stageRef}
@@ -411,6 +437,18 @@ export default function TangentArc() {
             <ToggleRow
               id="guides" label="Guides" checked={values.guides}
               onChange={(v) => setValue("guides", v)}
+            />
+            <ToggleRow
+              id="draftHairline" label="Draft Hairline" checked={values.draftHairline}
+              onChange={(v) => setValue("draftHairline", v)}
+            />
+            <ToggleRow
+              id="referenceBubbles" label="Reference Bubble" checked={values.referenceBubbles}
+              onChange={(v) => setValue("referenceBubbles", v)}
+            />
+            <SwatchRow
+              id="hairlineColor" label="Hairline Color" value={values.hairlineColor}
+              onChange={(v) => setValue("hairlineColor", v)}
             />
           </PanelSection>
 
