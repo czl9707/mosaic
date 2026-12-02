@@ -18,6 +18,12 @@ export interface PathObject {
 
 export interface StyledPath extends PathObject, PathStyle {}
 
+/** Zero width means no stroke: the width slider's 0 doubles as the
+ * stroke on/off control, on the canvas, in previews, and in exports. */
+export function hasStroke(p: { strokeEnabled: boolean; strokeWidth: number }): boolean {
+  return p.strokeEnabled && p.strokeWidth > 0;
+}
+
 interface Snapshot {
   paths: StyledPath[];
   activePathId: string | null;

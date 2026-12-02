@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CompiledLoop, GridCircle, LoopArc } from "./engine/loop.ts";
 import { computeGridRules } from "./engine/grid.ts";
-import type { StyledPath } from "./engine/paths-store.ts";
+import { hasStroke, type StyledPath } from "./engine/paths-store.ts";
 import type { SnapCandidate } from "./engine/recipe.ts";
 import { BUBBLE_R, type PathReference } from "./reference.ts";
 import { resolveInk, type CanvasPalette } from "../../components/canvas-theme.ts";
@@ -436,8 +436,8 @@ function PathShape({
       d={compiled.d}
       fill={path.fillEnabled ? resolveInk(path.fill) : "none"}
       fillRule="nonzero"
-      stroke={path.strokeEnabled ? resolveInk(path.stroke) : "none"}
-      strokeWidth={path.strokeEnabled ? path.strokeWidth : 0}
+      stroke={hasStroke(path) ? resolveInk(path.stroke) : "none"}
+      strokeWidth={hasStroke(path) ? path.strokeWidth : 0}
       strokeLinecap="round"
       strokeLinejoin="round"
       opacity={dimmed ? 0.35 : 1}

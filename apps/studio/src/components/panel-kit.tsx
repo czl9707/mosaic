@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import Color from "color";
 import {
   ColorPicker,
+  ColorPickerAlpha,
   ColorPickerFormat,
   ColorPickerHue,
   ColorPickerOutput,
@@ -150,6 +151,7 @@ export function ColorSwatch({
         <ColorPicker value={value} onChange={onPick}>
           <ColorPickerSelection className="h-40" />
           <ColorPickerHue />
+          <ColorPickerAlpha />
           <div className="flex items-center gap-2">
             <ColorPickerFormat className="flex-1" />
             <ColorPickerOutput />
