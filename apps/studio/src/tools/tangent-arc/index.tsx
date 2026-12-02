@@ -17,6 +17,7 @@ import {
   deletePath,
   newPathsState,
   redo,
+  replaceAllPaths,
   setActivePath,
   togglePathVisible,
   undo,
@@ -29,10 +30,10 @@ import { evaluateElasticSnap } from "./engine/recipe.ts";
 import { compileClosedLoop, type GridCircle, type LoopNode } from "./engine/loop.ts";
 import { computeGridCircles } from "./engine/grid.ts";
 import { computePathReference, type PathReference } from "./reference.ts";
-import { THEME_INK, useCanvasPalette } from "../../components/canvas-theme.ts";
+import { THEME_BACKGROUND, THEME_INK, resolveBackground, useCanvasPalette } from "../../components/canvas-theme.ts";
 import { buildExportSvg } from "./export-svg.ts";
 import { PathsSection } from "./paths-section.tsx";
-import { SequenceSectionBody } from "./sequence-section.tsx";
+import { SequenceSectionBody, type SerializedPath } from "./sequence-section.tsx";
 import { Stage, type CompiledPath, type DragState } from "./stage.tsx";
 
 type StudioValues = {
@@ -45,6 +46,7 @@ type StudioValues = {
   draftHairline: boolean;
   referenceBubbles: boolean;
   hairlineColor: string;
+  canvasBg: string;
 };
 
 const DEFAULT_VALUES: StudioValues = {
@@ -57,6 +59,7 @@ const DEFAULT_VALUES: StudioValues = {
   draftHairline: true,
   referenceBubbles: true,
   hairlineColor: "#8a8a8a",
+  canvasBg: THEME_BACKGROUND,
 };
 
 /** Blank margin between the circle-grid extents and the canvas border. */
@@ -77,6 +80,17 @@ const IDLE_DRAG: DragState = {
   snapped: null,
 };
 
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export default function TangentArc() {
   const [values, setValues] = useState<StudioValues>(DEFAULT_VALUES);
   const [pathsState, setPathsState] = useState<PathsState>(newPathsState);
@@ -87,6 +101,7 @@ export default function TangentArc() {
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
   const palette = useCanvasPalette();
+  const canvasBackground = resolveBackground(values.canvasBg);
 
   const setValue = useCallback(
     <K extends keyof StudioValues>(key: K, value: StudioValues[K]) => {
@@ -126,8 +141,6 @@ export default function TangentArc() {
       })),
     [pathsState.paths, circles],
   );
-
-  const activePath = pathsState.paths.find((p) => p.id === pathsState.activePathId) ?? null;
 
   const references = useMemo<{ pathId: string; reference: PathReference | null }[]>(
     () =>
@@ -328,28 +341,66 @@ export default function TangentArc() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selected, unwrapNode]);
 
-  const doExport = useCallback(() => {
+  const importAllPaths = useCallback((imported: SerializedPath[]) => {
+    const { circles: cs } = stateRef.current;
+    for (const path of imported) {
+      if (!compileClosedLoop(path.nodes, cs).valid) {
+        toast(`"${path.name}" does not form a valid path on the current grid`);
+        return;
+      }
+    }
+    setPathsState((s) => replaceAllPaths(s, imported, pathDefaultStyle()));
+    setSelected(null);
+    toast(
+      imported.length === 0
+        ? "Cleared all paths"
+        : `Imported ${imported.length} ${imported.length === 1 ? "path" : "paths"}`,
+    );
+  }, []);
+
+  const buildExport = useCallback((): string | null => {
     const { pathsState: ps, circles: cs, values: vals } = stateRef.current;
     if (cs.length === 0 || ps.paths.length === 0) {
       toast("Nothing to export yet");
-      return;
+      return null;
     }
-    const svg = buildExportSvg(ps.paths, cs, {
+    return buildExportSvg(ps.paths, cs, {
       draftHairline: vals.draftHairline,
       referenceBubbles: vals.referenceBubbles,
       hairlineColor: vals.hairlineColor,
+      backgroundColor: resolveBackground(vals.canvasBg),
     });
-    const blob = new Blob([svg], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "elastic-twine-shape.svg";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast("Exported elastic-twine-shape.svg");
   }, []);
+
+  const doExportSvg = useCallback(() => {
+    const svg = buildExport();
+    if (!svg) return;
+    downloadBlob(new Blob([svg], { type: "image/svg+xml" }), "elastic-twine-shape.svg");
+    toast("Exported elastic-twine-shape.svg");
+  }, [buildExport]);
+
+  const doExportJpg = useCallback(async () => {
+    const svg = buildExport();
+    if (!svg) return;
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("JPEG export failed: could not rasterize the SVG"));
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("JPEG export failed: no 2D drawing context");
+    ctx.fillStyle = resolveBackground(stateRef.current.values.canvasBg);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) throw new Error("JPEG export failed: encoder returned no data");
+    downloadBlob(blob, "elastic-twine-shape.jpg");
+    toast("Exported elastic-twine-shape.jpg");
+  }, [buildExport]);
 
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
@@ -369,6 +420,7 @@ export default function TangentArc() {
           draftHairline={values.draftHairline}
           referenceBubbles={values.referenceBubbles}
           hairlineColor={values.hairlineColor}
+          background={canvasBackground}
           onPointerDown={onStagePointerDown}
           onDoubleClick={onStageDoubleClick}
           stageRef={stageRef}
@@ -450,20 +502,26 @@ export default function TangentArc() {
               id="hairlineColor" label="Hairline Color" value={values.hairlineColor}
               onChange={(v) => setValue("hairlineColor", v)}
             />
+            <SwatchRow
+              id="canvasBg" label="Background" value={canvasBackground}
+              onChange={(v) => setValue("canvasBg", v)}
+            />
           </PanelSection>
 
           <PanelSection title="Sequence">
-            <SequenceSectionBody
-              nodes={activePath?.nodes ?? []}
-              pathName={activePath?.name ?? null}
-            />
+            <SequenceSectionBody paths={pathsState.paths} onImport={importAllPaths} />
           </PanelSection>
 
           <PanelSection title="Actions">
             <div data-control-id="actions" className="flex flex-col gap-2">
-              <Button variant="outline" size="sm" className="h-8 font-mono text-xs" onClick={doExport}>
-                Export SVG
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" size="sm" className="h-8 font-mono text-xs" onClick={doExportSvg}>
+                  Export SVG
+                </Button>
+                <Button variant="outline" size="sm" className="h-8 font-mono text-xs" onClick={() => void doExportJpg()}>
+                  Export JPG
+                </Button>
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <Button
                   variant="outline"

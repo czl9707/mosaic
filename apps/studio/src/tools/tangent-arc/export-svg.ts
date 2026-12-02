@@ -11,6 +11,9 @@ export interface ReferenceExportOptions {
   draftHairline: boolean;
   referenceBubbles: boolean;
   hairlineColor: string;
+  /** Resolved concrete color; when set, painted as a full-bleed rect so
+   * raster exports and viewers show the same ground as the canvas. */
+  backgroundColor?: string;
 }
 
 /** Builds the standalone SVG document: one closed <path> per visible path,
@@ -99,8 +102,12 @@ export function buildExportSvg(
     ? `\n  <g id="layer-reference" stroke="${reference!.hairlineColor}" stroke-opacity="0.55" stroke-width="0.75" fill="none">\n${referenceElements}\n  </g>`
     : "";
 
+  const backgroundRect = reference?.backgroundColor
+    ? `\n  <rect id="background" x="${minX.toFixed(2)}" y="${minY.toFixed(2)}" width="${vbW}" height="${vbH}" fill="${reference.backgroundColor}" />`
+    : "";
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX.toFixed(2)} ${minY.toFixed(2)} ${vbW} ${vbH}" width="${vbW}" height="${vbH}">
-${pathElements}${referenceBlock}
+${backgroundRect}${pathElements}${referenceBlock}
 </svg>`;
 }

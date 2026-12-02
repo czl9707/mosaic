@@ -77,6 +77,29 @@ export function applyNodes(state: PathsState, pathId: string, nodes: LoopNode[])
   );
 }
 
+/** Replaces every path with `paths` (fresh ids, default style, first path
+ * active) — the import path for a whole-document paste. An empty list
+ * clears the canvas. */
+export function replaceAllPaths(
+  state: PathsState,
+  paths: { name: string; nodes: LoopNode[] }[],
+  style: PathStyle,
+): PathsState {
+  const withHistory = withUndo(state);
+  let n = withHistory.nextPathNumber;
+  const replaced = paths.map((p) => ({
+    id: `path_${n++}`,
+    name: p.name,
+    nodes: deepClone(p.nodes),
+    visible: true,
+    ...style,
+  }));
+  return {
+    ...setPaths(withHistory, replaced, replaced[0]?.id ?? null),
+    nextPathNumber: n,
+  };
+}
+
 export function deletePath(state: PathsState, pathId: string): PathsState {
   const withHistory = withUndo(state);
   const paths = withHistory.paths.filter((p) => p.id !== pathId);
