@@ -35,6 +35,7 @@ export function Stage({
   draftHairline,
   referenceBubbles,
   hairlineColor,
+  background,
   onPointerDown,
   onDoubleClick,
   stageRef,
@@ -53,6 +54,7 @@ export function Stage({
   draftHairline: boolean;
   referenceBubbles: boolean;
   hairlineColor: string;
+  background: string;
   onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => void;
   onDoubleClick: (e: React.MouseEvent<SVGSVGElement>) => void;
   stageRef: React.RefObject<HTMLDivElement | null>;
@@ -89,7 +91,7 @@ export function Stage({
         id="studio-canvas"
         data-testid="studio-canvas"
         className="block h-full w-full touch-none"
-        style={{ backgroundColor: palette.background }}
+        style={{ backgroundColor: background }}
         onPointerDown={onPointerDown}
         onPointerMove={handlePointerMove}
         onPointerLeave={clearHover}
