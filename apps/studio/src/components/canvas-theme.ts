@@ -60,19 +60,3 @@ export function useCanvasPalette(): CanvasPalette {
   return canvasPalette();
 }
 
-/** Sentinel stored in path styles meaning "the theme's current ink",
- * resolved to a concrete color at draw and export time so theme switches
- * repaint paths that never had a color picked. */
-export const THEME_INK = "theme-ink";
-
-/** Sentinel for the theme's current canvas background, resolved like
- * THEME_INK at draw and export time. */
-export const THEME_BACKGROUND = "theme-background";
-
-export function resolveInk(color: string): string {
-  return color === THEME_INK ? canvasPalette().ink : color;
-}
-
-export function resolveBackground(color: string): string {
-  return color === THEME_BACKGROUND ? canvasPalette().background : color;
-}

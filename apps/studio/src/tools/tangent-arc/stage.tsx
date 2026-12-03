@@ -4,7 +4,7 @@ import { computeGridRules } from "./engine/grid.ts";
 import { hasStroke, type StyledPath } from "./engine/paths-store.ts";
 import type { SnapCandidate } from "./engine/recipe.ts";
 import { BUBBLE_R, type PathReference } from "./reference.ts";
-import { resolveInk, type CanvasPalette } from "../../components/canvas-theme.ts";
+import type { CanvasPalette } from "../../components/canvas-theme.ts";
 
 export interface DragState {
   active: boolean;
@@ -59,7 +59,8 @@ export function Stage({
   onDoubleClick: (e: React.MouseEvent<SVGSVGElement>) => void;
   stageRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const activeCompiled = paths.find((p) => p.path.id === activePathId) ?? null;
+  const activeCompiled =
+    paths.find((p) => p.path.id === activePathId && p.path.visible) ?? null;
   const rules = computeGridRules(circles);
   const [hoverEdge, setHoverEdge] = useState<number | null>(null);
   const [hoverCycle, setHoverCycle] = useState<number | null>(null);
@@ -101,11 +102,11 @@ export function Stage({
         <g id="layer-guides">
           {showGuides &&
             rules.xs.map((x) => (
-              <line key={`v${x}`} x1={x} y1={0} x2={x} y2={height} stroke={palette.guide} strokeWidth={1} />
+              <line key={`v${x}`} x1={x} y1={0} x2={x} y2={height} stroke={hairlineColor} strokeWidth={1} />
             ))}
           {showGuides &&
             rules.ys.map((y) => (
-              <line key={`h${y}`} x1={0} y1={y} x2={width} y2={y} stroke={palette.guide} strokeWidth={1} />
+              <line key={`h${y}`} x1={0} y1={y} x2={width} y2={y} stroke={hairlineColor} strokeWidth={1} />
             ))}
         </g>
 
@@ -119,7 +120,7 @@ export function Stage({
                 cy={c.y}
                 r={c.r}
                 fill="none"
-                stroke={palette.ink}
+                stroke={hairlineColor}
                 strokeWidth={1}
               />
             ))}
@@ -434,9 +435,9 @@ function PathShape({
     <path
       data-select-path={path.id}
       d={compiled.d}
-      fill={path.fillEnabled ? resolveInk(path.fill) : "none"}
+      fill={path.fillEnabled ? path.fill : "none"}
       fillRule="nonzero"
-      stroke={hasStroke(path) ? resolveInk(path.stroke) : "none"}
+      stroke={hasStroke(path) ? path.stroke : "none"}
       strokeWidth={hasStroke(path) ? path.strokeWidth : 0}
       strokeLinecap="round"
       strokeLinejoin="round"

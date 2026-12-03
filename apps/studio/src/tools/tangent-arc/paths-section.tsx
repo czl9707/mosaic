@@ -2,7 +2,6 @@ import { Eye, EyeOff, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SliderRow, SwatchRow } from "../../components/panel-kit.tsx";
 import { cn } from "@/lib/utils";
-import { resolveInk } from "../../components/canvas-theme.ts";
 import { hasStroke, type StyledPath } from "./engine/paths-store.ts";
 
 export function PathsSection({
@@ -70,8 +69,8 @@ export function PathsSection({
                   <span
                     className="size-4 shrink-0 rounded-sm border-2"
                     style={{
-                      backgroundColor: p.fillEnabled ? resolveInk(p.fill) : "transparent",
-                      borderColor: hasStroke(p) ? resolveInk(p.stroke) : "#d6d3c9",
+                      backgroundColor: p.fillEnabled ? p.fill : "transparent",
+                      borderColor: hasStroke(p) ? p.stroke : "#d6d3c9",
                     }}
                   />
                   <div className="min-w-0 truncate">
@@ -132,13 +131,13 @@ export function PathsSection({
 
           <SwatchRow
             id="fill" label="Fill"
-            value={resolveInk(active.fill)}
+            value={active.fill}
             onChange={(v) => onStyleChange(active.id, { fill: v, fillEnabled: true })}
           />
 
           <SwatchRow
             id="stroke" label="Stroke"
-            value={resolveInk(active.stroke)}
+            value={active.stroke}
             onChange={(v) => onStyleChange(active.id, { stroke: v, strokeEnabled: true })}
           />
 

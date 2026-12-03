@@ -1,6 +1,5 @@
 import { compileClosedLoop, type GridCircle } from "./engine/loop.ts";
 import { hasStroke, type StyledPath } from "./engine/paths-store.ts";
-import { resolveInk } from "../../components/canvas-theme.ts";
 import {
   BUBBLE_LEADER,
   BUBBLE_R,
@@ -45,8 +44,8 @@ export function buildExportSvg(
     .map((p) => {
       const compiled = compileClosedLoop(p.nodes, circles);
       if (!compiled.valid) return "";
-      const fill = p.fillEnabled ? resolveInk(p.fill) : "none";
-      const stroke = hasStroke(p) ? resolveInk(p.stroke) : "none";
+      const fill = p.fillEnabled ? p.fill : "none";
+      const stroke = hasStroke(p) ? p.stroke : "none";
       const sw = hasStroke(p) ? p.strokeWidth : 0;
       return `  <path id="${p.id}" d="${compiled.d}" fill="${fill}" fill-rule="nonzero" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" />`;
     })

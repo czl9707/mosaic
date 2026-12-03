@@ -30,7 +30,7 @@ import { evaluateElasticSnap } from "./engine/recipe.ts";
 import { compileClosedLoop, type GridCircle, type LoopNode } from "./engine/loop.ts";
 import { computeGridCircles } from "./engine/grid.ts";
 import { computePathReference, type PathReference } from "./reference.ts";
-import { THEME_BACKGROUND, THEME_INK, resolveBackground, useCanvasPalette } from "../../components/canvas-theme.ts";
+import { canvasPalette, useCanvasPalette } from "../../components/canvas-theme.ts";
 import { buildExportSvg } from "./export-svg.ts";
 import { PathsSection } from "./paths-section.tsx";
 import { SequenceSectionBody, type SerializedPath } from "./sequence-section.tsx";
@@ -49,7 +49,7 @@ type StudioValues = {
   canvasBg: string;
 };
 
-const DEFAULT_VALUES: StudioValues = {
+const DEFAULT_VALUES: Omit<StudioValues, "canvasBg"> = {
   cellWidth: 76,
   cellHeight: 76,
   radius: 20,
@@ -59,16 +59,17 @@ const DEFAULT_VALUES: StudioValues = {
   draftHairline: true,
   referenceBubbles: true,
   hairlineColor: "#8a8a8a",
-  canvasBg: THEME_BACKGROUND,
 };
 
 /** Blank margin between the circle-grid extents and the canvas border. */
 const CANVAS_MARGIN = 40;
 
-/** Default style for every new path: theme ink for fill and stroke, so the
- * paths keep following the theme until a color is picked. */
+/** Default style for every new path: the theme's current ink frozen into a
+ * concrete hex. Stored colors never track the theme afterwards — switching
+ * theme keeps whatever is already on the canvas. */
 function pathDefaultStyle(): PathStyle {
-  return { fill: THEME_INK, fillEnabled: true, stroke: THEME_INK, strokeEnabled: true, strokeWidth: 2 };
+  const ink = canvasPalette().ink;
+  return { fill: ink, fillEnabled: true, stroke: ink, strokeEnabled: true, strokeWidth: 2 };
 }
 
 const IDLE_DRAG: DragState = {
@@ -92,7 +93,10 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export default function TangentArc() {
-  const [values, setValues] = useState<StudioValues>(DEFAULT_VALUES);
+  const [values, setValues] = useState<StudioValues>(() => ({
+    ...DEFAULT_VALUES,
+    canvasBg: canvasPalette().background,
+  }));
   const [pathsState, setPathsState] = useState<PathsState>(newPathsState);
   const [selected, setSelected] = useState<{ pathId: string; nodeIdx: number } | null>(null);
   const [awaitingNewPathCircle, setAwaitingNewPathCircle] = useState(false);
@@ -101,7 +105,7 @@ export default function TangentArc() {
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
   const palette = useCanvasPalette();
-  const canvasBackground = resolveBackground(values.canvasBg);
+  const canvasBackground = values.canvasBg;
 
   const setValue = useCallback(
     <K extends keyof StudioValues>(key: K, value: StudioValues[K]) => {
@@ -368,7 +372,7 @@ export default function TangentArc() {
       draftHairline: vals.draftHairline,
       referenceBubbles: vals.referenceBubbles,
       hairlineColor: vals.hairlineColor,
-      backgroundColor: resolveBackground(vals.canvasBg),
+      backgroundColor: vals.canvasBg,
     });
   }, []);
 
@@ -393,7 +397,7 @@ export default function TangentArc() {
     canvas.height = image.naturalHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("JPEG export failed: no 2D drawing context");
-    ctx.fillStyle = resolveBackground(stateRef.current.values.canvasBg);
+    ctx.fillStyle = stateRef.current.values.canvasBg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
