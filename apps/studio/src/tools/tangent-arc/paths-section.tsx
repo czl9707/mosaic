@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { SliderRow, SwatchRow } from "../../components/panel-kit.tsx";
 import { cn } from "@/lib/utils";
 import { resolveInk } from "../../components/canvas-theme.ts";
-import type { StyledPath } from "./engine/paths-store.ts";
+import { hasStroke, type StyledPath } from "./engine/paths-store.ts";
 
 export function PathsSection({
   paths,
@@ -71,7 +71,7 @@ export function PathsSection({
                     className="size-4 shrink-0 rounded-sm border-2"
                     style={{
                       backgroundColor: p.fillEnabled ? resolveInk(p.fill) : "transparent",
-                      borderColor: p.strokeEnabled ? resolveInk(p.stroke) : "#d6d3c9",
+                      borderColor: hasStroke(p) ? resolveInk(p.stroke) : "#d6d3c9",
                     }}
                   />
                   <div className="min-w-0 truncate">
@@ -145,7 +145,7 @@ export function PathsSection({
           <SliderRow
             id="strokeWidth"
             label="Stroke Width"
-            min={0.5}
+            min={0}
             max={16}
             step={0.5}
             value={active.strokeWidth}
