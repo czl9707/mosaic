@@ -1,8 +1,9 @@
 import Color from "color";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ColorPicker,
+  ColorPickerFormat,
   ColorPickerSelection,
 } from "@/components/ui/color-picker";
 
@@ -82,5 +83,87 @@ describe("ColorPicker onChange emission", () => {
     rerender(<Harness value="#33ccff" />);
     expect(emissions.length).toBeGreaterThanOrEqual(1);
     expect(new Set(emissions).size).toBe(1);
+  });
+});
+
+describe("ColorPickerFormat hex field", () => {
+  // color.hex() emits uppercase, so the canonical display is "#33CCFF".
+  const display = (container: HTMLElement): HTMLInputElement => {
+    const input = container.querySelector<HTMLInputElement>("input:not([readonly])");
+    if (!input) throw new Error("hex field not rendered");
+    return input;
+  };
+
+  it("accepts a pasted hex and emits the parsed color", () => {
+    const emissions: string[] = [];
+    const { container } = render(
+      <ColorPicker
+        value="#33ccff"
+        onChange={(rgba) => {
+          emissions.push(Color(rgba).hexa());
+        }}
+      >
+        <ColorPickerFormat />
+      </ColorPicker>,
+    );
+    const input = display(container);
+    expect(input.value).toBe("#33CCFF");
+
+    fireEvent.change(input, { target: { value: "#ff8800" } });
+    // hexa() is uppercase in this `color` version; alpha preserved as ff.
+    expect(emissions.at(-1)).toBe("#FF8800FF");
+  });
+
+  it("an 8-digit paste sets alpha as well as color", () => {
+    const emissions: string[] = [];
+    const { container } = render(
+      <ColorPicker
+        value="#33ccff"
+        onChange={(rgba) => {
+          emissions.push(Color(rgba).hexa());
+        }}
+      >
+        <ColorPickerFormat />
+      </ColorPicker>,
+    );
+    const input = display(container);
+
+    fireEvent.change(input, { target: { value: "#ff000080" } });
+    expect(emissions.at(-1)).toBe("#FF000080");
+  });
+
+  it("invalid text changes nothing and the field follows the picker again on blur", () => {
+    const emissions: string[] = [];
+    const { container } = render(
+      <ColorPicker
+        value="#33ccff"
+        onChange={(rgba) => {
+          emissions.push(Color(rgba).hexa());
+        }}
+      >
+        <ColorPickerFormat />
+      </ColorPicker>,
+    );
+    const input = display(container);
+
+    // The picker emits its initial color once on mount.
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "not-a-color" } });
+    expect(emissions.filter((hex) => hex !== "#33CCFFFF")).toHaveLength(0);
+
+    fireEvent.blur(input);
+    expect(input.value).toBe("#33CCFF");
+  });
+
+  it("follows picker-driven color changes while unfocused", () => {
+    const { container, rerender } = render(
+      <ColorPicker value="#33ccff">
+        <ColorPickerFormat />
+      </ColorPicker>,
+    );
+    expect(display(container).value).toBe("#33CCFF");
+
+    rerender(<ColorPicker value="#ff0000"><ColorPickerFormat /></ColorPicker>);
+    expect(display(container).value).toBe("#FF0000");
   });
 });

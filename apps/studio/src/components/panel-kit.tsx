@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import Color from "color";
 import {
   ColorPicker,
@@ -122,32 +122,6 @@ function toHex(rgba: Parameters<typeof Color.rgb>[0]): string {
     : `#${byte(r)}${byte(g)}${byte(b)}${alphaByte}`;
 }
 
-const HEX_PATTERN = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-function HexInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const commit = () => {
-    if (!HEX_PATTERN.test(text.trim())) {
-      setText(value);
-      return;
-    }
-    onChange(toHex(Color(text.trim())));
-  };
-  return (
-    <Input
-      className="h-7 font-mono text-xs"
-      placeholder="#rrggbb"
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-      }}
-    />
-  );
-}
-
 export function ColorSwatch({
   value,
   onChange,
@@ -182,7 +156,6 @@ export function ColorSwatch({
             <ColorPickerFormat className="flex-1" />
             <ColorPickerOutput />
           </div>
-          <HexInput value={value} onChange={onChange} />
         </ColorPicker>
       </PopoverContent>
     </Popover>

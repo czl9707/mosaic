@@ -366,13 +366,68 @@ const PercentageInput = ({ className, ...props }: PercentageInputProps) => {
   );
 };
 
+const HEX_PATTERN = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/** Editable hex field: typing or pasting a valid hex (3/4/6/8 digits)
+ * pushes it into the picker. 8-digit forms also set alpha; others keep the
+ * current alpha. The draft wins while the field is focused so partial
+ * input like "#f" isn't clobbered by the echoed canonical value. */
+const HexField = ({
+  hex,
+  onHex,
+}: {
+  hex: string;
+  onHex: (parsed: { h: number; s: number; l: number; a: number; hasAlpha: boolean }) => void;
+}) => {
+  const [draft, setDraft] = useState(hex);
+  const editing = useRef(false);
+
+  useEffect(() => {
+    if (!editing.current) {
+      setDraft(hex);
+    }
+  }, [hex]);
+
+  const commit = (text: string) => {
+    const trimmed = text.trim();
+    if (!HEX_PATTERN.test(trimmed)) return;
+    const [h, s, l, a] = Color(trimmed).hsl().array();
+    onHex({ h, s, l, a, hasAlpha: trimmed.length === 5 || trimmed.length === 9 });
+  };
+
+  return (
+    <Input
+      className="h-8 rounded-r-none bg-secondary px-2 text-xs shadow-none"
+      type="text"
+      value={draft}
+      onFocus={() => {
+        editing.current = true;
+      }}
+      onBlur={() => {
+        editing.current = false;
+        setDraft(hex);
+      }}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        commit(e.target.value);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          commit(draft);
+        }
+      }}
+    />
+  );
+};
+
 export type ColorPickerFormatProps = HTMLAttributes<HTMLDivElement>;
 
 export const ColorPickerFormat = ({
   className,
   ...props
 }: ColorPickerFormatProps) => {
-  const { hue, saturation, lightness, alpha, mode } = useColorPicker();
+  const { hue, saturation, lightness, alpha, mode, setHue, setSaturation, setLightness, setAlpha } =
+    useColorPicker();
   const color = Color.hsl(hue, saturation, lightness, alpha / 100);
 
   if (mode === "hex") {
@@ -386,11 +441,16 @@ export const ColorPickerFormat = ({
         )}
         {...props}
       >
-        <Input
-          className="h-8 rounded-r-none bg-secondary px-2 text-xs shadow-none"
-          readOnly
-          type="text"
-          value={hex}
+        <HexField
+          hex={hex}
+          onHex={({ h, s, l, a, hasAlpha }) => {
+            setHue(h);
+            setSaturation(s);
+            setLightness(l);
+            if (hasAlpha) {
+              setAlpha(a * 100);
+            }
+          }}
         />
         <PercentageInput value={alpha} />
       </div>
